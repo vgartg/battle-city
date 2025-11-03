@@ -1,0 +1,11 @@
+/bin/
+/dist/
+/save/*.json
+/web/game.wasm
+/web/wasm_exec.js
+/battle-city
+*.exe
+*.test
+*.out
+.idea/
+.vscode/
