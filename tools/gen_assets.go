@@ -230,6 +230,7 @@ func (b book) tiles() {
 	for i := range 4 {
 		b[fmt.Sprintf("tile/brick%d", i)] = newPic(4, 4).remap(func(x, y int) byte { return wall.at(x+i%2*4, y+i/2*4) })
 	}
+	b["tile/brick"] = wall
 	b["tile/steel"] = newPic(8, 8).remap(func(x, y int) byte {
 		switch {
 		case x >= 2 && x < 6 && y >= 2 && y < 6:

@@ -5,10 +5,15 @@ import (
 	"log"
 
 	"battlecity/internal/engine"
+	"battlecity/internal/game"
 )
 
 func main() {
-	if err := engine.Run(engine.NewLoop(nil), "Battle City"); err != nil {
+	app, err := game.New()
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := engine.Run(app.Loop, "Battle City"); err != nil {
 		log.Fatal(err)
 	}
 }
