@@ -377,6 +377,20 @@ func glyph(i int) *pic {
 }
 
 func (b book) font() {
+	// Tiny digits for the points over a wreck, three bits a row.
+	rows := map[byte]string{
+		'0': "75557", '1': "26227", '2': "71747", '3': "71717", '4': "55711",
+		'5': "74717", '6': "74757", '7': "71122", '8': "75757", '9': "75717",
+	}
+	for d, r := range rows {
+		p := newPic(3, 5)
+		for i := range 15 {
+			if (r[i/3]-'0')>>(2-i%3)&1 == 1 {
+				p.set(i%3, i/3, 'W')
+			}
+		}
+		b["mini/"+string(d)] = p
+	}
 	for i := range glyphs {
 		b["font/"+string(glyphs[i])] = glyph(i)
 	}
