@@ -3,6 +3,7 @@ package game
 
 import (
 	"image/color"
+	"math/rand/v2"
 
 	"battlecity/internal/assets"
 	"battlecity/internal/engine"
@@ -29,7 +30,7 @@ func New() (*App, error) {
 		return nil, err
 	}
 	a := &App{Input: engine.NewInput(), Atlas: atlas}
-	a.Loop = engine.NewLoop(&play{app: a, world: entities.NewWorld(l)})
+	a.Loop = engine.NewLoop(&play{app: a, world: entities.NewWorld(l, rand.Uint64())})
 	return a, nil
 }
 

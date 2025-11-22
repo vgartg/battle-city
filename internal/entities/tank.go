@@ -3,6 +3,7 @@ package entities
 import (
 	"fmt"
 	"math"
+	"strconv"
 
 	"battlecity/internal/engine"
 )
@@ -32,7 +33,13 @@ type Tank struct {
 	Pierce bool    // breaks steel
 	Dead   bool
 
-	sprite string // kind and paint
+	Enemy  bool
+	Kind   Kind
+	HP     int
+	Player int // 0 or 1
+	Shield int // steps of protection left
+
+	born   int // steps until it is really there
 	tread  float64
 	reload int
 	shots  int
@@ -99,9 +106,9 @@ func (w *World) drive(t *Tank, speed float64) bool {
 	return true
 }
 
-func (w *World) fire(t *Tank) {
+func (w *World) fire(t *Tank) bool {
 	if t.shots >= t.Mag || t.reload > 0 {
-		return
+		return false
 	}
 	t.reload = 10
 	t.shots++
@@ -116,9 +123,41 @@ func (w *World) fire(t *Tank) {
 	b := &Bullet{X: x + dx*6, Y: y + dy*6, Dir: t.Dir, Speed: t.Shell, Pierce: t.Pierce, from: t}
 	b.px, b.py = b.X, b.Y
 	w.Bullets = append(w.Bullets, b)
+	return true
+}
+
+// tick runs the clocks every tank has. It reports whether the tank may act.
+func (t *Tank) tick() bool {
+	t.px, t.py = t.X, t.Y
+	t.reload = max(0, t.reload-1)
+	t.Shield = max(0, t.Shield-1)
+	if t.born > 0 {
+		t.born--
+		return false
+	}
+	return !t.Dead
+}
+
+func (t *Tank) sprite() string {
+	if !t.Enemy {
+		return "p1/yellow"
+	}
+	name := specs[t.Kind].name
+	if t.Kind == Armor {
+		// The paint shows how much it can still take.
+		return name + "/" + [...]string{"silver", "silver", "lime", "yellow", "green"}[t.HP]
+	}
+	return name + "/silver"
 }
 
 func (t *Tank) draw(c engine.Canvas, blend float64) {
 	x, y := t.px+(t.X-t.px)*blend, t.py+(t.Y-t.py)*blend
-	c.Sprite(fmt.Sprintf("tank/%s/%d%d", t.sprite, t.Dir, int(t.tread/2)%2), x, y)
+	if t.born > 0 {
+		c.Sprite("fx/spawn"+strconv.Itoa([...]int{0, 1, 2, 3, 2, 1}[t.born/3%6]), x, y)
+		return
+	}
+	c.Sprite(fmt.Sprintf("tank/%s/%d%d", t.sprite(), t.Dir, int(t.tread/2)%2), x, y)
+	if t.Shield > 0 {
+		c.Sprite("fx/shield"+strconv.Itoa(t.Shield/4%2), x, y)
+	}
 }
