@@ -17,7 +17,7 @@ func empty() *level.Level {
 
 // ready is a field without enemies where the player has already appeared.
 func ready(l *level.Level) *World {
-	w := NewWorld(l, 1)
+	w := NewWorld(l, []*Crew{NewCrew()}, 1)
 	w.Queue = nil
 	run(w, spawnTime, 0)
 	return w
@@ -116,7 +116,7 @@ func TestBulletsCancel(t *testing.T) {
 }
 
 func TestEnemiesKeepMoving(t *testing.T) {
-	w := NewWorld(empty(), 7)
+	w := NewWorld(empty(), []*Crew{NewCrew()}, 7)
 	w.Players[0].Shield = 1 << 30
 	seen := map[[2]int]bool{}
 	for range 3000 {
@@ -162,5 +162,82 @@ func TestWaterStopsTanksOnly(t *testing.T) {
 	}
 	if w.Field.At(8, 4) != level.Empty {
 		t.Error("the bullet did not cross the water")
+	}
+}
+
+func TestPowerUps(t *testing.T) {
+	l := level.New()
+	w := ready(l)
+	p := w.Players[0]
+	enemy := func() *Tank {
+		e := newEnemy(Armor, 0, 0)
+		e.born = 0
+		w.Enemies = append(w.Enemies, e)
+		return e
+	}
+	take := func(name string) {
+		w.Item = &Item{p.X, p.Y, name}
+		run(w, 1, 0)
+		if w.Item != nil {
+			t.Fatalf("%s was not picked up", name)
+		}
+	}
+
+	take("helmet")
+	if p.Shield < helmetTime-1 {
+		t.Error("no shield")
+	}
+	take("tank")
+	if w.Crew[0].Lives != 4 {
+		t.Errorf("%d lives", w.Crew[0].Lives)
+	}
+	for range 4 {
+		take("star")
+	}
+	if p.Stars != 3 || !p.Pierce || p.Mag != 2 || p.Shell != 4 {
+		t.Errorf("gun after the stars: %+v", p)
+	}
+
+	e := enemy()
+	take("clock")
+	x, y := e.X, e.Y
+	run(w, clockTime-1, 0)
+	if e.X != x || e.Y != y {
+		t.Error("the clock did not stop the enemy")
+	}
+	run(w, 300, 0)
+	if e.X == x && e.Y == y {
+		t.Error("the enemy stands still for good")
+	}
+
+	take("grenade")
+	if !e.Dead {
+		t.Error("the enemy survived a grenade")
+	}
+
+	take("shovel")
+	if w.Field.At(11, 23) != level.Steel {
+		t.Error("no steel around the base")
+	}
+	run(w, shovelTime, 0)
+	if w.Field.At(11, 23) != level.Brick {
+		t.Error("the steel stayed")
+	}
+}
+
+func TestLives(t *testing.T) {
+	w := ready(empty())
+	killer := newEnemy(Basic, 0, 0)
+	for left := 2; left >= 0; left-- {
+		p := w.Players[0]
+		p.Shield = 0
+		w.damage(p, killer)
+		run(w, 60, 0)
+		if w.Crew[0].Lives != left {
+			t.Fatalf("%d lives, want %d", w.Crew[0].Lives, left)
+		}
+	}
+	if !w.Over() {
+		t.Error("no lives, still playing")
 	}
 }

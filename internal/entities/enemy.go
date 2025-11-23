@@ -60,6 +60,11 @@ func (w *World) spawn() {
 			continue
 		}
 		w.Queue = w.Queue[1:]
+		t.Flash = flashing(w.sent)
+		w.sent++
+		if t.Flash {
+			w.Item = nil // the old one is gone when the next carrier comes
+		}
 		w.Enemies = append(w.Enemies, t)
 		w.wait = w.pause
 		return

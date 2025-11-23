@@ -22,6 +22,11 @@ func (w *World) explode(x, y float64, big bool, points int) {
 	w.booms = append(w.booms, &boom{x: x, y: y, big: big, points: points})
 }
 
+// explodePoints shows points without the blast.
+func (w *World) explodePoints(x, y float64, points int) {
+	w.booms = append(w.booms, &boom{x: x, y: y, big: true, points: points, age: boomFrame * len(bigFrames)})
+}
+
 func (w *World) ageBooms() {
 	w.booms = sweep(w.booms, func(b *boom) bool {
 		b.age++

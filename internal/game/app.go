@@ -30,7 +30,7 @@ func New() (*App, error) {
 		return nil, err
 	}
 	a := &App{Input: engine.NewInput(), Atlas: atlas}
-	a.Loop = engine.NewLoop(&play{app: a, world: entities.NewWorld(l, rand.Uint64())})
+	a.Loop = engine.NewLoop(&play{app: a, world: entities.NewWorld(l, []*entities.Crew{entities.NewCrew()}, rand.Uint64())})
 	return a, nil
 }
 

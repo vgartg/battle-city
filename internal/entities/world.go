@@ -12,6 +12,20 @@ const (
 	baseY = 24 * Cell
 )
 
+// Crew is what a player keeps between stages.
+type Crew struct {
+	Score int
+	Lives int // the tank on the field included
+	Stars int
+	Kills [Kinds]int // on this stage
+	bonus bool
+}
+
+// NewCrew is a fresh start.
+func NewCrew() *Crew { return &Crew{Lives: 3} }
+
+const bonusLife = 20000
+
 // World is one stage being played.
 type World struct {
 	Field    *Field
@@ -21,39 +35,76 @@ type World struct {
 	Bullets  []*Bullet
 	Tick     int
 	BaseDead bool
-	Lives    int
+	Crew     []*Crew
+	Item     *Item
+	Freeze   int      // steps the enemies stand still
+	Sounds   []string // what to play after this step
 
 	rng       *rand.Rand
 	booms     []*boom
 	spawns    []level.Point
-	start     level.Point
+	start     []level.Point
 	nextSpawn int
 	wait      int // until the next enemy
 	pause     int // between two enemies
+	sent      int // enemies that have come so far
+	shovel    int // steps the base stays behind steel
 	mood      int // how long enemies stay in one mood
 }
 
-func NewWorld(l *level.Level, seed uint64) *World {
+// NewWorld starts a stage for one or two players.
+func NewWorld(l *level.Level, crew []*Crew, seed uint64) *World {
 	w := &World{
-		Field: newField(l), Lives: 3, spawns: l.Spawns, start: l.Start[0],
+		Field: newField(l), Crew: crew, spawns: l.Spawns, start: l.Start,
 		rng: rand.New(rand.NewPCG(seed, seed)), pause: 190 - 4*l.Number,
 	}
 	w.mood = w.pause * 8
 	for _, name := range l.Enemies {
 		w.Queue = append(w.Queue, kindOf(name))
 	}
-	w.Players = append(w.Players, w.newPlayer())
+	for i, c := range crew {
+		c.Kills = [Kinds]int{}
+		w.Players = append(w.Players, w.newPlayer(i))
+	}
 	return w
 }
 
-func (w *World) newPlayer() *Tank {
-	t := &Tank{X: float64(w.start[0] * Cell), Y: float64(w.start[1] * Cell), HP: 1, Speed: 0.75, Shell: 2, Mag: 1, born: spawnTime, Shield: spawnTime + 180}
+func (w *World) newPlayer(i int) *Tank {
+	p := w.start[i]
+	t := &Tank{
+		X: float64(p[0] * Cell), Y: float64(p[1] * Cell), Player: i, HP: 1, Speed: 0.75,
+		Stars: w.Crew[i].Stars, born: spawnTime, Shield: spawnTime + 180,
+	}
 	t.px, t.py = t.X, t.Y
+	t.arm()
+	if w.Crew[i].Lives <= 0 {
+		t.Dead = true
+	}
 	return t
 }
 
 // Over reports that the battle is lost.
-func (w *World) Over() bool { return w.BaseDead || w.Lives <= 0 }
+func (w *World) Over() bool {
+	for _, c := range w.Crew {
+		if c.Lives > 0 {
+			return w.BaseDead
+		}
+	}
+	return true
+}
+
+func (w *World) sound(name string) { w.Sounds = append(w.Sounds, name) }
+
+// score gives points to the player of a tank.
+func (w *World) score(t *Tank, n int) {
+	c := w.Crew[t.Player]
+	c.Score += n
+	if !c.bonus && c.Score >= bonusLife {
+		c.bonus = true
+		c.Lives++
+		w.sound("1up")
+	}
+}
 
 // Clear reports that nobody is left to fight.
 func (w *World) Clear() bool { return len(w.Queue) == 0 && len(w.Enemies) == 0 }
@@ -78,13 +129,14 @@ var dirButtons = [4]engine.Buttons{engine.BtnUp, engine.BtnRight, engine.BtnDown
 // Update moves everything by one step.
 func (w *World) Update(held [2]engine.Buttons) {
 	w.Tick++
+	w.Sounds = w.Sounds[:0]
+	w.ageShovel()
+	w.Freeze = max(0, w.Freeze-1)
 	for i, t := range w.Players {
 		if t.Dead {
-			if t.born++; t.born > 60 && w.Lives > 1 {
-				w.Lives--
-				w.Players[i] = w.newPlayer()
-			} else if t.born > 60 {
-				w.Lives = 0
+			if t.born++; t.born == 60 && w.Crew[i].Lives > 0 {
+				w.Crew[i].Lives--
+				w.Players[i] = w.newPlayer(i)
 			}
 			continue
 		}
@@ -95,10 +147,11 @@ func (w *World) Update(held [2]engine.Buttons) {
 	}
 	w.spawn()
 	for _, t := range w.Enemies {
-		if t.tick() {
+		if t.tick() && w.Freeze == 0 {
 			w.think(t)
 		}
 	}
+	w.collect()
 	w.moveBullets()
 	w.Enemies = sweep(w.Enemies, func(t *Tank) bool { return t.Dead })
 	w.ageBooms()
@@ -145,5 +198,8 @@ func (w *World) Draw(c engine.Canvas, blend float64) {
 	w.Field.drawTrees(c)
 	for _, b := range w.booms {
 		b.draw(c)
+	}
+	if w.Item != nil && w.Tick/8%2 == 0 {
+		c.Sprite("pow/"+w.Item.Name, w.Item.X, w.Item.Y)
 	}
 }

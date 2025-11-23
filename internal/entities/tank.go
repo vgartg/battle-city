@@ -38,9 +38,12 @@ type Tank struct {
 	HP     int
 	Player int // 0 or 1
 	Shield int // steps of protection left
+	Stars  int
+	Flash  bool // carries a power-up
 
 	slide  int // steps left to glide on ice
 	born   int // steps until it is really there
+	age    int
 	tread  float64
 	reload int
 	shots  int
@@ -124,12 +127,16 @@ func (w *World) fire(t *Tank) bool {
 	b := &Bullet{X: x + dx*6, Y: y + dy*6, Dir: t.Dir, Speed: t.Shell, Pierce: t.Pierce, from: t}
 	b.px, b.py = b.X, b.Y
 	w.Bullets = append(w.Bullets, b)
+	if !t.Enemy {
+		w.sound("shot")
+	}
 	return true
 }
 
 // tick runs the clocks every tank has. It reports whether the tank may act.
 func (t *Tank) tick() bool {
 	t.px, t.py = t.X, t.Y
+	t.age++
 	t.reload = max(0, t.reload-1)
 	t.Shield = max(0, t.Shield-1)
 	if t.born > 0 {
@@ -141,9 +148,12 @@ func (t *Tank) tick() bool {
 
 func (t *Tank) sprite() string {
 	if !t.Enemy {
-		return "p1/yellow"
+		return "p" + strconv.Itoa(t.Stars+1) + "/" + [2]string{"yellow", "green"}[t.Player]
 	}
 	name := specs[t.Kind].name
+	if t.Flash && t.age/8%2 == 0 {
+		return name + "/red"
+	}
 	if t.Kind == Armor {
 		// The paint shows how much it can still take.
 		return name + "/" + [...]string{"silver", "silver", "lime", "yellow", "green"}[t.HP]

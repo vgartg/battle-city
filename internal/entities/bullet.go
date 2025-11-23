@@ -70,7 +70,13 @@ func (w *World) hitWall(b *Bullet) {
 	case Right:
 		r.X, r.W = floor4(b.X+1.99), depth
 	}
-	w.Field.smash(r, b.Pierce)
+	if _, hard := w.Field.smash(r, b.Pierce); !b.from.Enemy {
+		if hard && !b.Pierce {
+			w.sound("steel")
+		} else {
+			w.sound("brick")
+		}
+	}
 	b.pop(w)
 }
 
@@ -86,6 +92,7 @@ func (w *World) hitBase(b *Bullet) {
 	}
 	b.pop(w)
 	w.BaseDead = true
+	w.sound("base")
 	w.explode(baseX+8, baseY+8, true, 0)
 }
 
@@ -99,23 +106,42 @@ func (w *World) hitTanks(b *Bullet) {
 			return
 		}
 		b.pop(w)
-		w.damage(t)
+		w.damage(t, b.from)
 	}
 }
 
 // damage takes one hit point.
-func (w *World) damage(t *Tank) {
-	t.HP--
-	if t.HP > 0 {
+func (w *World) damage(t, by *Tank) {
+	if !t.Enemy && !by.Enemy {
 		return
 	}
-	w.destroy(t, specs[t.Kind].points)
+	if t.Flash {
+		t.Flash = false
+		w.drop()
+	}
+	if t.HP--; t.HP > 0 {
+		w.sound("hit")
+		return
+	}
+	points := 0
+	if t.Enemy {
+		points = specs[t.Kind].points
+		w.Crew[by.Player].Kills[t.Kind]++
+		w.score(by, points)
+	}
+	w.destroy(t, points)
 }
 
 func (w *World) destroy(t *Tank, points int) {
 	t.Dead = true
-	if !t.Enemy {
-		points = 0
+	if t.Enemy {
+		w.sound("boom")
+	} else {
+		w.sound("bigboom")
+		w.Crew[t.Player].Stars = 0
+		if w.Crew[t.Player].Lives == 1 {
+			w.Crew[t.Player].Lives = 0
+		}
 	}
 	w.explode(t.X+8, t.Y+8, true, points)
 }
