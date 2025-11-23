@@ -127,8 +127,28 @@ func (f *Field) draw(c engine.Canvas, tick int) {
 			}
 		case level.Steel:
 			c.Sprite("tile/steel", px, py)
+		case level.Ice:
+			c.Sprite("tile/ice", px, py)
+		case level.Water:
+			c.Sprite(waterNames[tick/32%2], px, py)
 		}
 	})
+}
+
+var waterNames = [2]string{"tile/water0", "tile/water1"}
+
+// drawTrees goes on top of the tanks.
+func (f *Field) drawTrees(c engine.Canvas) {
+	f.each(func(x, y int, t byte) {
+		if t == level.Trees {
+			c.Sprite("tile/trees", float64(x*Cell), float64(y*Cell))
+		}
+	})
+}
+
+// icy reports whether the middle of a tank is on ice.
+func (f *Field) icy(t *Tank) bool {
+	return f.At(int(t.X+8)/Cell, int(t.Y+8)/Cell) == level.Ice
 }
 
 func (f *Field) each(do func(x, y int, t byte)) {

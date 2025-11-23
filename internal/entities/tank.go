@@ -39,6 +39,7 @@ type Tank struct {
 	Player int // 0 or 1
 	Shield int // steps of protection left
 
+	slide  int // steps left to glide on ice
 	born   int // steps until it is really there
 	tread  float64
 	reload int

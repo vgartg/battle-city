@@ -105,12 +105,23 @@ func (w *World) Update(held [2]engine.Buttons) {
 }
 
 func (w *World) steer(t *Tank, held engine.Buttons) {
+	moving := false
 	for d, btn := range dirButtons {
 		if held.Has(btn) {
 			w.face(t, Dir(d))
 			w.drive(t, t.Speed)
+			moving = true
 			break
 		}
+	}
+	switch {
+	case !w.Field.icy(t):
+		t.slide = 0
+	case moving:
+		t.slide = 28
+	case t.slide > 0:
+		t.slide--
+		w.drive(t, t.Speed)
 	}
 	if held.Has(engine.BtnFire) {
 		w.fire(t)
@@ -131,6 +142,7 @@ func (w *World) Draw(c engine.Canvas, blend float64) {
 	for _, b := range w.Bullets {
 		b.draw(c, blend)
 	}
+	w.Field.drawTrees(c)
 	for _, b := range w.booms {
 		b.draw(c)
 	}

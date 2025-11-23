@@ -132,3 +132,35 @@ func TestEnemiesKeepMoving(t *testing.T) {
 		t.Errorf("enemies visited only %d tiles out of 169", len(seen))
 	}
 }
+
+func TestIceSlides(t *testing.T) {
+	l := empty()
+	for x := range level.Size {
+		for y := 16; y < 24; y++ {
+			l.Set(x, y, level.Ice)
+		}
+	}
+	w := ready(l)
+	run(w, 40, engine.BtnUp)
+	y := w.Players[0].Y
+	run(w, 60, 0)
+	if got := y - w.Players[0].Y; got != 21 {
+		t.Errorf("glided %v pixels", got)
+	}
+}
+
+func TestWaterStopsTanksOnly(t *testing.T) {
+	l := empty()
+	for x := range level.Size {
+		l.Set(x, 12, level.Water)
+	}
+	l.Set(8, 4, level.Brick)
+	w := ready(l)
+	run(w, 200, engine.BtnUp|engine.BtnFire)
+	if w.Players[0].Y != 13*Cell {
+		t.Errorf("tank at %v", w.Players[0].Y)
+	}
+	if w.Field.At(8, 4) != level.Empty {
+		t.Error("the bullet did not cross the water")
+	}
+}
