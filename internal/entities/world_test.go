@@ -15,6 +15,14 @@ func empty() *level.Level {
 	return l
 }
 
+// ready is a field without enemies where the player has already appeared.
+func ready(l *level.Level) *World {
+	w := NewWorld(l, 1)
+	w.Queue = nil
+	run(w, spawnTime, 0)
+	return w
+}
+
 func run(w *World, n int, b engine.Buttons) {
 	for range n {
 		w.Update([2]engine.Buttons{b})
@@ -24,7 +32,7 @@ func run(w *World, n int, b engine.Buttons) {
 func TestTankStopsAtWalls(t *testing.T) {
 	l := empty()
 	l.Set(8, 20, level.Steel)
-	w := NewWorld(l)
+	w := ready(l)
 	run(w, 200, engine.BtnUp)
 	if p := w.Players[0]; p.Y != 21*Cell {
 		t.Errorf("stopped at %v, the wall ends at %v", p.Y, 21*Cell)
@@ -36,7 +44,7 @@ func TestTankStopsAtWalls(t *testing.T) {
 }
 
 func TestTurnLinesUp(t *testing.T) {
-	w := NewWorld(empty())
+	w := ready(empty())
 	run(w, 6, engine.BtnRight) // 4.5 pixels
 	run(w, 1, engine.BtnUp)
 	if p := w.Players[0]; p.X != 9*Cell {
@@ -49,7 +57,7 @@ func TestBrickFallsApart(t *testing.T) {
 	for x := 8; x < 10; x++ {
 		l.Set(x, 10, level.Brick)
 	}
-	w := NewWorld(l)
+	w := ready(l)
 	run(w, 1, engine.BtnUp|engine.BtnFire)
 	run(w, 120, 0)
 	if got := w.Field.bricks[10][8]; got != 0b0011 {
@@ -63,9 +71,64 @@ func TestBrickFallsApart(t *testing.T) {
 }
 
 func TestOneBulletAtATime(t *testing.T) {
-	w := NewWorld(empty())
+	w := ready(empty())
 	run(w, 30, engine.BtnFire)
 	if len(w.Bullets) != 1 {
 		t.Errorf("%d bullets in the air", len(w.Bullets))
+	}
+}
+
+func TestArmorTakesFourHits(t *testing.T) {
+	w := ready(empty())
+	e := newEnemy(Armor, 64, 100)
+	e.born = 0
+	w.Enemies = append(w.Enemies, e)
+	for hit := 1; hit <= 4; hit++ {
+		if e.Dead {
+			t.Fatalf("dead after %d hits", hit-1)
+		}
+		w.hitTanks(&Bullet{X: 72, Y: 108, from: w.Players[0]})
+	}
+	if !e.Dead {
+		t.Error("still alive")
+	}
+}
+
+func TestBaseFalls(t *testing.T) {
+	w := ready(empty())
+	run(w, 1, engine.BtnRight|engine.BtnFire)
+	run(w, 30, 0)
+	if !w.BaseDead || !w.Over() {
+		t.Error("the player can shoot the base too")
+	}
+}
+
+func TestBulletsCancel(t *testing.T) {
+	w := ready(empty())
+	e := newEnemy(Basic, 64, 20)
+	mine := &Bullet{X: 72, Y: 100, Dir: Up, Speed: 4, from: w.Players[0]}
+	theirs := &Bullet{X: 72, Y: 60, Dir: Down, Speed: 4, from: e}
+	w.Bullets = append(w.Bullets, mine, theirs)
+	run(w, 20, 0)
+	if !mine.gone || !theirs.gone {
+		t.Error("bullets flew through each other")
+	}
+}
+
+func TestEnemiesKeepMoving(t *testing.T) {
+	w := NewWorld(empty(), 7)
+	w.Players[0].Shield = 1 << 30
+	seen := map[[2]int]bool{}
+	for range 3000 {
+		run(w, 1, 0)
+		if len(w.Enemies) > maxEnemies {
+			t.Fatalf("%d enemies at once", len(w.Enemies))
+		}
+		for _, e := range w.Enemies {
+			seen[[2]int{int(e.X) / 16, int(e.Y) / 16}] = true
+		}
+	}
+	if len(seen) < 60 {
+		t.Errorf("enemies visited only %d tiles out of 169", len(seen))
 	}
 }

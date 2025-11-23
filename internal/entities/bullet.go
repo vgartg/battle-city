@@ -41,7 +41,10 @@ func (w *World) moveBullets() {
 			b.X += dx * b.Speed / hops
 			b.Y += dy * b.Speed / hops
 			w.hitWall(b)
+			w.hitBase(b)
+			w.hitTanks(b)
 		}
+		w.hitBullets()
 	}
 	w.Bullets = sweep(w.Bullets, func(b *Bullet) bool { return b.gone })
 }
@@ -68,7 +71,68 @@ func (w *World) hitWall(b *Bullet) {
 		r.X, r.W = floor4(b.X+1.99), depth
 	}
 	w.Field.smash(r, b.Pierce)
+	b.pop(w)
+}
+
+// pop ends a bullet with a small explosion.
+func (b *Bullet) pop(w *World) {
 	b.kill()
+	w.explode(b.X, b.Y, false, 0)
+}
+
+func (w *World) hitBase(b *Bullet) {
+	if b.gone || w.BaseDead || !b.box().Overlaps(engine.Rect{X: baseX, Y: baseY, W: Tank16, H: Tank16}) {
+		return
+	}
+	b.pop(w)
+	w.BaseDead = true
+	w.explode(baseX+8, baseY+8, true, 0)
+}
+
+func (w *World) hitTanks(b *Bullet) {
+	for _, t := range w.tanks() {
+		if b.gone || t == b.from || t.born > 0 || t.Enemy && b.from.Enemy || !b.box().Overlaps(t.box()) {
+			continue
+		}
+		if t.Shield > 0 {
+			b.kill()
+			return
+		}
+		b.pop(w)
+		w.damage(t)
+	}
+}
+
+// damage takes one hit point.
+func (w *World) damage(t *Tank) {
+	t.HP--
+	if t.HP > 0 {
+		return
+	}
+	w.destroy(t, specs[t.Kind].points)
+}
+
+func (w *World) destroy(t *Tank, points int) {
+	t.Dead = true
+	if !t.Enemy {
+		points = 0
+	}
+	w.explode(t.X+8, t.Y+8, true, points)
+}
+
+// hitBullets lets bullets of the two sides cancel each other.
+func (w *World) hitBullets() {
+	for i, a := range w.Bullets {
+		for _, b := range w.Bullets[i+1:] {
+			if a.gone || b.gone || a.from.Enemy == b.from.Enemy {
+				continue
+			}
+			if dx, dy := a.X-b.X, a.Y-b.Y; dx*dx < 36 && dy*dy < 36 {
+				a.kill()
+				b.kill()
+			}
+		}
+	}
 }
 
 func floor4(v float64) float64 { return float64(int(v+piece)/piece*piece - piece) }
