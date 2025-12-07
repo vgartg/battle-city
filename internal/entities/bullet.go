@@ -178,3 +178,6 @@ func sweep[T any](list []T, over func(T) bool) []T {
 func (b *Bullet) draw(c engine.Canvas, blend float64) {
 	c.Sprite("bullet", b.px+(b.X-b.px)*blend-2, b.py+(b.Y-b.py)*blend-2)
 }
+
+// Hostile reports whether an enemy fired it.
+func (b *Bullet) Hostile() bool { return b.from.Enemy }
