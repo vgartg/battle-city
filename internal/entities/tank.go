@@ -156,7 +156,7 @@ func (t *Tank) sprite() string {
 	}
 	if t.Kind == Armor {
 		// The paint shows how much it can still take.
-		return name + "/" + [...]string{"silver", "silver", "lime", "yellow", "green"}[t.HP]
+		return name + "/" + [...]string{"silver", "silver", "brown", "blue", "teal"}[t.HP]
 	}
 	return name + "/silver"
 }

@@ -168,7 +168,9 @@ var skins = map[string]string{
 	"green":  "1G2d3g",
 	"silver": "1L2T3W",
 	"red":    "1M2m3n",
-	"lime":   "1t2d3g",
+	"teal":   "1t2T3g",
+	"blue":   "1U2T3C",
+	"brown":  "1B2b3P",
 	"boss":   "1R2r3P",
 }
 
@@ -177,7 +179,7 @@ func (b book) tanks() {
 	paint := map[string][]string{
 		"p1": {"yellow", "green"}, "p2": {"yellow", "green"}, "p3": {"yellow", "green"}, "p4": {"yellow", "green"},
 		"basic": {"silver", "red"}, "fast": {"silver", "red"}, "power": {"silver", "red"},
-		"armor": {"silver", "red", "yellow", "green", "lime"}, "boss": {"boss", "silver"},
+		"armor": {"silver", "red", "brown", "blue", "teal"}, "boss": {"boss", "silver"},
 	}
 	for kind, colours := range paint {
 		art := b[kind]
@@ -398,18 +400,20 @@ func (b book) font() {
 
 // logo spells the name out of bricks.
 func (b book) logo() {
+	// Bigger letters, also for game over and the like.
+	for _, r := range "BATLECIYGMOVR" {
+		g := glyph(strings.IndexRune(glyphs, r))
+		b["big/"+string(r)] = newPic(32, 32).remap(func(x, y int) byte {
+			if g.at(x/4, y/4) == '.' {
+				return '.'
+			}
+			return b[fmt.Sprintf("tile/brick%d", x/4%2+y/4%2*2)].at(x%4, y%4)
+		})
+	}
 	p := newPic(192, 72)
 	word := func(s string, x0, y0 int) {
-		for _, r := range s {
-			g := glyph(strings.IndexRune(glyphs, r))
-			for y := range 32 {
-				for x := range 32 {
-					if g.at(x/4, y/4) != '.' {
-						p.set(x0+x, y0+y, b[fmt.Sprintf("tile/brick%d", x/4%2+y/4%2*2)].at(x%4, y%4))
-					}
-				}
-			}
-			x0 += 32
+		for i, r := range s {
+			p.blit(b["big/"+string(r)], x0+i*32, y0)
 		}
 	}
 	word("BATTLE", 0, 0)

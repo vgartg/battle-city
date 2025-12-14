@@ -1,0 +1,130 @@
+package game
+
+import (
+	"path/filepath"
+	"testing"
+
+	"battlecity/internal/engine"
+)
+
+// table is an app without a window whose buttons are pushed by a test.
+type table struct {
+	*App
+	t    *testing.T
+	held [2]engine.Buttons
+}
+
+func newTable(t *testing.T) *table {
+	a, err := New(Options{Mute: true, Seed: 1, Save: filepath.Join(t.TempDir(), "save.json")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tb := &table{App: a, t: t}
+	a.Input.Source = func() [2]engine.Buttons { return tb.held }
+	return tb
+}
+
+func (tb *table) wait(n int) {
+	for range n {
+		if err := tb.Loop.Step(); err != nil {
+			tb.t.Fatal(err)
+		}
+	}
+}
+
+func (tb *table) push(list ...engine.Buttons) {
+	for _, b := range list {
+		tb.held[0] = b
+		tb.wait(1)
+		tb.held[0] = 0
+		tb.wait(1)
+	}
+}
+
+func scene[T engine.Scene](tb *table) T {
+	tb.t.Helper()
+	s, ok := tb.Loop.Scene().(T)
+	if !ok {
+		tb.t.Fatalf("scene is %T", tb.Loop.Scene())
+	}
+	return s
+}
+
+func TestWinningGoesToTheNextStage(t *testing.T) {
+	tb := newTable(t)
+	tb.push(engine.BtnStart, engine.BtnStart) // stop the slide, new game
+	p := scene[*play](tb)
+	tb.wait(introTime)
+	p.world.Queue, p.world.Enemies = nil, nil
+	tb.wait(clearTime + 2)
+	scene[*tally](tb)
+	tb.push(engine.BtnStart)
+	tb.wait(200)
+	if p := scene[*play](tb); p.level.Number != 2 || tb.Save.Unlocked != 2 {
+		t.Errorf("stage %d, unlocked %d", p.level.Number, tb.Save.Unlocked)
+	}
+}
+
+func TestLosingOffersToContinue(t *testing.T) {
+	tb := newTable(t)
+	tb.campaign(7, 1)
+	tb.wait(introTime)
+	scene[*play](tb).world.BaseDead = true
+	tb.wait(overTime + 2)
+	scene[*tally](tb)
+	tb.wait(400)
+	scene[*board](tb)
+	tb.push(engine.BtnStart)
+	if p := scene[*play](tb); p.level.Number != 7 || p.crew[0].Lives != 3 {
+		t.Errorf("stage %d with %d lives", p.level.Number, p.crew[0].Lives)
+	}
+}
+
+func TestLastStageIsTheEnd(t *testing.T) {
+	tb := newTable(t)
+	tb.campaign(50, 1)
+	tb.wait(introTime)
+	p := scene[*play](tb)
+	p.world.Queue, p.world.Enemies = nil, nil
+	tb.wait(clearTime + 400)
+	scene[*board](tb)
+	if !tb.Save.Finished {
+		t.Error("the victory is not saved")
+	}
+}
+
+func TestPauseStopsTheWorld(t *testing.T) {
+	tb := newTable(t)
+	tb.campaign(1, 1)
+	tb.wait(introTime + 50)
+	tb.push(engine.BtnStart)
+	p := scene[*play](tb)
+	tick := p.world.Tick
+	tb.wait(50)
+	if p.world.Tick != tick {
+		t.Error("the world goes on")
+	}
+	tb.push(engine.BtnStart)
+	tb.wait(10)
+	if p.world.Tick == tick {
+		t.Error("the world did not wake up")
+	}
+	tb.push(engine.BtnBack, engine.BtnDown, engine.BtnDown, engine.BtnFire)
+	scene[*title](tb)
+}
+
+func TestMenus(t *testing.T) {
+	tb := newTable(t)
+	tb.pickStage()
+	tb.push(engine.BtnRight, engine.BtnFire) // stage 2 is locked
+	scene[*picker](tb)
+	tb.push(engine.BtnLeft, engine.BtnFire)
+	scene[*play](tb)
+
+	tb.settings()
+	tb.push(engine.BtnRight, engine.BtnDown, engine.BtnDown, engine.BtnFire, engine.BtnBack)
+	scene[*title](tb)
+	if s := tb.Save.Settings; s.Sound != 8 || !s.Mute {
+		t.Errorf("settings: %+v", s)
+	}
+}

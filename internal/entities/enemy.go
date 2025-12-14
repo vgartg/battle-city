@@ -29,6 +29,12 @@ var specs = [Kinds]spec{
 	Armor: {"armor", 4, 0.5, 2, 24, 400},
 }
 
+// Points are given for a wreck.
+func (k Kind) Points() int { return specs[k].points }
+
+// Sprite is the tank in its usual paint.
+func (k Kind) Sprite() string { return specs[k].name + "/silver" }
+
 func kindOf(name string) Kind {
 	for k, s := range specs {
 		if s.name == name {
