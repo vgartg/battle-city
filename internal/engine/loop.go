@@ -40,6 +40,8 @@ type Loop struct {
 	view       float64
 	zoom       int
 	canvas     *ebiten.Image
+
+	scale, ox, oy float64 // from the canvas to the window
 }
 
 func NewLoop(first Scene) *Loop { return &Loop{scene: first, view: ScreenW} }
@@ -127,7 +129,12 @@ func Fit(w, h int) (view float64, zoom int) {
 
 func (l *Loop) Layout(w, h int) (int, int) {
 	scale := ebiten.Monitor().DeviceScaleFactor()
-	l.outW, l.outH = max(1, int(float64(w)*scale)), max(1, int(float64(h)*scale))
+	return l.LayoutPixels(int(float64(w)*scale), int(float64(h)*scale))
+}
+
+// LayoutPixels fits the picture in a window measured in real pixels.
+func (l *Loop) LayoutPixels(w, h int) (int, int) {
+	l.outW, l.outH = max(1, w), max(1, h)
 	l.view, l.zoom = Fit(l.outW, l.outH)
 	return l.outW, l.outH
 }
@@ -152,9 +159,21 @@ func (l *Loop) Draw(screen *ebiten.Image) {
 	} else {
 		op.Filter = ebiten.FilterLinear
 	}
+	l.scale = scale * float64(l.zoom)
+	l.ox = math.Round((float64(l.outW) - float64(w)*scale) / 2)
+	l.oy = math.Round((float64(l.outH) - float64(h)*scale) / 2)
 	op.GeoM.Scale(scale, scale)
-	op.GeoM.Translate(math.Round((float64(l.outW)-float64(w)*scale)/2), math.Round((float64(l.outH)-float64(h)*scale)/2))
+	op.GeoM.Translate(l.ox, l.oy)
 	screen.DrawImage(l.canvas, op)
+}
+
+// ToPage turns a point of the window into game pixels, counted from the corner
+// of the original screen.
+func (l *Loop) ToPage(x, y int) (float64, float64) {
+	if l.scale == 0 {
+		return -1, -1
+	}
+	return (float64(x)-l.ox)/l.scale - math.Floor((l.view-ScreenW)/2), (float64(y) - l.oy) / l.scale
 }
 
 // Run opens the window and blocks until the player leaves.

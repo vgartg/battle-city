@@ -45,9 +45,25 @@ var (
 
 // Input polls keyboard and gamepads for both players.
 type Input struct {
-	Two        bool // two players share the keyboard
+	Two  bool // two players share the keyboard
+	Swap bool // the first of them takes the letters
+
+	// Point is the mouse or a finger on the page.
+	Point Pointer
+	// Source replaces the devices, for tests.
+	Source func() [2]Buttons
+
 	Held, prev [2]Buttons
 	pads       []ebiten.GamepadID
+	touches    []ebiten.TouchID
+}
+
+// Pointer is where the player points.
+type Pointer struct {
+	X, Y    float64
+	Down    bool
+	Clicked bool // went down this step
+	Moved   bool
 }
 
 func NewInput() *Input { return &Input{} }
@@ -66,9 +82,16 @@ func (k keymap) held() (b Buttons) {
 // Poll reads the devices. Call it once per step.
 func (in *Input) Poll() {
 	in.prev = in.Held
+	if in.Source != nil {
+		in.Held = in.Source()
+		return
+	}
 	in.Held = [2]Buttons{arrows.held(), letters.held()}
 	if !in.Two {
 		in.Held = [2]Buttons{in.Held[0] | in.Held[1]}
+	}
+	if in.Two && in.Swap {
+		in.Held[0], in.Held[1] = in.Held[1], in.Held[0]
 	}
 	in.Held[0] |= system.held()
 	in.pads = ebiten.AppendGamepadIDs(in.pads[:0])
@@ -78,6 +101,28 @@ func (in *Input) Poll() {
 		}
 		in.Held[i%2] |= pollPad(id)
 	}
+}
+
+// PollPointer reads the mouse and the touch screen.
+func (in *Input) PollPointer(l *Loop) {
+	if in.Source != nil {
+		return
+	}
+	p := &in.Point
+	x, y := ebiten.CursorPosition()
+	down := ebiten.IsMouseButtonPressed(ebiten.MouseButtonLeft)
+	if in.touches = ebiten.AppendTouchIDs(in.touches[:0]); len(in.touches) > 0 {
+		x, y = ebiten.TouchPosition(in.touches[0])
+		down = true
+	} else if p.Down && !down {
+		// A lifted finger leaves the cursor somewhere else.
+		p.Down, p.Clicked, p.Moved = false, false, false
+		return
+	}
+	px, py := l.ToPage(x, y)
+	p.Clicked = down && !p.Down
+	p.Moved = math.Abs(px-p.X)+math.Abs(py-p.Y) > 0.5
+	p.X, p.Y, p.Down = px, py, down
 }
 
 func pollPad(id ebiten.GamepadID) (b Buttons) {
@@ -132,4 +177,10 @@ func axis(x, y, dead float64) Buttons {
 // Pressed reports buttons that any player pushed this step.
 func (in *Input) Pressed(b Buttons) bool {
 	return (in.Held[0]&^in.prev[0]|in.Held[1]&^in.prev[1])&b != 0
+}
+
+// Forget drops what was pressed, so that one push is not used twice.
+func (in *Input) Forget() {
+	in.prev = [2]Buttons{^Buttons(0), ^Buttons(0)}
+	in.Point.Clicked = false
 }
