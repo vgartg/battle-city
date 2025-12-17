@@ -111,6 +111,13 @@ func (a *App) show(s engine.Scene) {
 	a.Input.Forget()
 	a.Audio.Engine("")
 	a.Loop.Switch(s)
+	p, ok := s.(*play)
+	a.pad(ok, p)
+}
+
+// pad shows the on-screen buttons during a battle. Menus are tapped directly.
+func (a *App) pad(on bool, p *play) {
+	engine.ShowPad(on, on && len(p.crew) == 2, a.Save.Settings.Stick)
 }
 
 // World is the battle going on, nil in the menus.

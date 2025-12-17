@@ -141,6 +141,7 @@ func (p *play) motor() string {
 }
 
 func (p *play) stop() {
+	p.app.pad(false, p)
 	p.app.Audio.Pause(true)
 	p.app.Audio.Engine("")
 	p.app.Audio.Play("pause")
@@ -159,6 +160,7 @@ func (p *play) stop() {
 
 func (p *play) resume() {
 	p.pause = nil
+	p.app.pad(true, p)
 	p.app.Audio.Pause(false)
 	p.app.Input.Forget()
 }
@@ -225,7 +227,7 @@ func (p *play) curtain(c *assets.Canvas, part float64) {
 func (p *play) hud(c *assets.Canvas) {
 	w := p.world
 	for i := range min(len(w.Queue), 20) {
-		c.Sprite("ui/enemy", 232+float64(i%2*8), 24+float64(i/2*8))
+		c.Sprite("ui/enemy", 232+float64(i%2*8), 20+float64(i/2*8))
 	}
 	for i, crew := range p.crew {
 		y := 128 + float64(i*24)
