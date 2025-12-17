@@ -139,13 +139,13 @@ LDDDLDDDDKDDDLDL
 ................
 
 @ui/enemy
-...KK...
-K..KK..K
-KK.KK.KK
-KKKKKKKK
-KKKDDKKK
-KKKKKKKK
-KK....KK
+........
+...K....
+.K.K.K..
+.KKKKK..
+.KKDKK..
+.KKKKK..
+.K...K..
 ........
 
 @ui/life
