@@ -94,6 +94,9 @@ func (in *Input) Poll() {
 		in.Held[0], in.Held[1] = in.Held[1], in.Held[0]
 	}
 	in.Held[0] |= system.held()
+	one, two := pollTouch()
+	in.Held[0] |= one
+	in.Held[1] |= two
 	in.pads = ebiten.AppendGamepadIDs(in.pads[:0])
 	for i, id := range in.pads {
 		if !in.Two {

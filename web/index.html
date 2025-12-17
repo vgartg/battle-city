@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Battle City</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body {
+    margin: 0; height: 100%; background: #000; overflow: hidden;
+    touch-action: none; overscroll-behavior: none;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  }
+  #intro {
+    position: fixed; inset: 0; z-index: 2; box-sizing: border-box; padding: 16px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: min(24px, 4vh);
+    background: #000; color: #bcbcbc; font: 15px/1.6 monospace; text-align: center;
+  }
+  #intro[hidden] { display: none; }
+  #intro img { width: min(480px, 90vw, 90vh); aspect-ratio: 2.25; object-fit: cover; object-position: top; image-rendering: pixelated; }
+  button {
+    font: bold 20px monospace; padding: 12px 32px; cursor: pointer;
+    color: #fff; background: #9c4a00; border: 4px solid #747474;
+  }
+  button:disabled { opacity: .7; cursor: default; }
+  p { margin: 0; }
+
+  /* On-screen buttons. Held upright, the game takes the top of the screen and
+     the buttons the rest. Held sideways, they lie on the gray around the field.
+     --size is the cross, everything else is measured by it. */
+  #pad, .turn { display: none; }
+  .touch { --size: clamp(124px, 42vmin, 190px); --need: calc(var(--size) + 76px); }
+  .touch.two { --size: clamp(108px, 36vmin, 150px); --need: calc(var(--size) * 1.75 + 60px); }
+  .touch.on #pad { display: block; position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+  .touch .for-keys, html:not(.touch) .for-touch { display: none; }
+  .cross, .fire, #pause {
+    position: absolute; bottom: var(--low); width: var(--size); height: var(--size);
+  }
+  #pad i {
+    position: absolute; box-sizing: border-box; display: grid; place-items: center;
+    color: #fffc; background: #0005; border: 2px solid #fff7;
+    font: bold calc(var(--size) / 7) monospace;
+  }
+  #pad i.on { background: #fffa; color: #000; }
+  .cross i { width: 34%; height: 34%; border-radius: 14%; }
+  .up { left: 33%; top: 0; } .down { left: 33%; bottom: 0; }
+  .left { left: 0; top: 33%; } .right { right: 0; top: 33%; }
+  #pad .fire {
+    width: calc(var(--size) * .62); height: calc(var(--size) * .62); border-radius: 50%;
+    margin-bottom: calc(var(--size) * .19); background: #d8280055;
+  }
+  #pad .fire.on { background: #fc9838; }
+  #pad #pause { width: 52px; height: 44px; border-radius: 10px; font-size: 16px; }
+  #pad .second { display: none; }
+  .two #pad .second { display: block; }
+  .two #pad .second.fire { display: grid; }
+  .two #pad .fire { bottom: calc(var(--low) + var(--size) + 6px); margin: 0; }
+
+  @media (orientation: landscape) {
+    .touch { --side: calc((100vw - 100vh * 256 / 240) / 2); --low: max(14px, 7vh, env(safe-area-inset-bottom)); }
+    .one-l { left: max(12px, env(safe-area-inset-left), calc((var(--side) - var(--size)) / 2)); }
+    .one-r { right: max(12px, env(safe-area-inset-right), calc((var(--side) - var(--size) * .62) / 2)); }
+    .two .two-l { left: calc(max(12px, env(safe-area-inset-left), (var(--side) - var(--size)) / 2) + var(--size) * .19); right: auto; }
+    .two .two-r { right: calc(max(12px, env(safe-area-inset-right), (var(--side) - var(--size)) / 2) + var(--size) * .19); }
+    .two .one-rr { right: max(12px, env(safe-area-inset-right), calc((var(--side) - var(--size)) / 2)); }
+    #pad #pause { top: 10px; bottom: auto; right: max(10px, env(safe-area-inset-right)); }
+  }
+  @media (orientation: portrait) {
+    .touch { --game: min(100vw * 240 / 256, 100% - var(--need)); --low: max(20px, calc((100% - 100vw * 240 / 256 - var(--need) + 40px) / 2)); }
+    .touch.on body { height: var(--game) !important; }
+    .one-l { left: 5vw; }
+    .one-r { right: 7vw; }
+    .two .two-l { left: calc(5vw + var(--size) * .19); right: auto; }
+    .two .two-r { right: calc(5vw + var(--size) * .19); }
+    .two .one-rr { right: 5vw; }
+    #pad #pause { top: calc(var(--game) + 10px); bottom: auto; left: calc(50% - 26px); }
+    .touch.on .turn {
+      display: block; position: fixed; bottom: max(2px, env(safe-area-inset-bottom)); left: 0; right: 0;
+      color: #747474; font: 11px monospace; text-align: center; pointer-events: none;
+    }
+  }
+</style>
+</head>
+<body>
+<div id="intro">
+  <img src="title.png" alt="Battle City title screen">
+  <button id="play" disabled>LOADING</button>
+  <p class="for-keys">Arrows or WASD to drive, Space to fire<br>Enter to pause, Esc for the menu</p>
+  <p class="for-touch">Cross to drive, red button to fire<br>Turn the phone sideways for a bigger picture</p>
+</div>
+<div id="pad">
+  <div class="cross one-l" id="cross0"><i class="up">^</i><i class="right">&gt;</i><i class="down">v</i><i class="left">&lt;</i></div>
+  <i class="fire one-r two-l" id="fire0"></i>
+  <div class="cross second one-rr" id="cross1"><i class="up">^</i><i class="right">&gt;</i><i class="down">v</i><i class="left">&lt;</i></div>
+  <i class="fire second two-r" id="fire1"></i>
+  <i id="pause">II</i>
+</div>
+<div class="turn">turn the phone sideways for a bigger picture</div>
+<script>
+  const root = document.documentElement;
+  const el = (id) => document.getElementById(id);
+
+  // The bits are the Btn constants from internal/engine/input.go, the second
+  // player has the next byte.
+  const UP = 1, RIGHT = 2, DOWN = 4, LEFT = 8, FIRE = 16, PAUSE = 32;
+  let held = 0;
+  let tapped = 0; // keeps taps shorter than a frame
+  let dead = 0.25; // part of the cross in the middle that does nothing
+
+  window.padUsed = () => root.classList.contains("touch");
+  window.readPad = () => {
+    const b = held | tapped;
+    tapped = 0;
+    return b;
+  };
+  window.setupPad = (on, two, stick) => {
+    const before = root.className;
+    root.classList.toggle("on", on);
+    root.classList.toggle("two", two);
+    dead = 0.55 - stick * 0.1;
+    held = tapped = 0;
+    // The canvas follows the size of the body, tell it to look again.
+    if (root.className !== before) dispatchEvent(new Event("resize"));
+  };
+
+  // Distance from a touch to the middle of an element, in halves of its width.
+  function reach(touch, id) {
+    const r = el(id).getBoundingClientRect();
+    const x = (touch.clientX - r.left - r.width / 2) / (r.width / 2);
+    const y = (touch.clientY - r.top - r.height / 2) / (r.width / 2);
+    return { x, y, d: Math.hypot(x, y) };
+  }
+
+  function buttonsAt(touch) {
+    if (reach(touch, "pause").d < 1.3) return PAUSE;
+    for (const n of root.classList.contains("two") ? [0, 1] : [0]) {
+      const shift = n * 8;
+      if (reach(touch, "fire" + n).d < 1.35) return FIRE << shift;
+      const c = reach(touch, "cross" + n);
+      if (c.d > 1.5) continue;
+      if (c.d < dead) return 0;
+      // On a diagonal the tank keeps going where it went.
+      const was = held >> shift;
+      const bias = was & (LEFT | RIGHT) ? 1.25 : was & (UP | DOWN) ? 0.8 : 1;
+      if (Math.abs(c.x) * bias >= Math.abs(c.y)) return (c.x < 0 ? LEFT : RIGHT) << shift;
+      return (c.y < 0 ? UP : DOWN) << shift;
+    }
+    return 0;
+  }
+
+  function onTouch(e) {
+    if (e.type === "touchstart") root.classList.add("touch");
+    if (!el("intro").hidden) return;
+    if (e.cancelable && e.type !== "touchmove") e.preventDefault();
+    if (!root.classList.contains("on")) return;
+    let now = 0;
+    for (const t of e.touches) now |= buttonsAt(t);
+    held = now;
+    if (e.type === "touchstart") tapped |= held;
+    for (const n of [0, 1]) {
+      const b = held >> (n * 8);
+      [UP, RIGHT, DOWN, LEFT].forEach((bit, i) => el("cross" + n).children[i].classList.toggle("on", (b & bit) !== 0));
+      el("fire" + n).classList.toggle("on", (b & FIRE) !== 0);
+    }
+    el("pause").classList.toggle("on", (held & PAUSE) !== 0);
+  }
+  for (const type of ["touchstart", "touchmove", "touchend", "touchcancel"]) {
+    // A passive listener for moves: tablets skip some of them otherwise.
+    document.addEventListener(type, onTouch, { passive: type === "touchmove" });
+  }
+  document.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
+  if (navigator.maxTouchPoints > 0 && matchMedia("(pointer: coarse)").matches) root.classList.add("touch");
+  addEventListener("keydown", (e) => {
+    if (e.isTrusted) root.classList.remove("touch");
+  }, true);
+  addEventListener("contextmenu", (e) => e.preventDefault());
+
+  // The whole page goes fullscreen, not just the canvas, or the buttons would
+  // be left behind. iPhones cannot do it at all.
+  function fullscreen() {
+    const f = root.requestFullscreen || root.webkitRequestFullscreen;
+    return Promise.resolve(f && f.call(root)).catch(() => {});
+  }
+  HTMLCanvasElement.prototype.requestFullscreen = fullscreen;
+</script>
+<script src="wasm_exec.js"></script>
+<script>
+  const intro = el("intro");
+  const play = el("play");
+
+  async function load() {
+    const res = await fetch("game.wasm");
+    if (!res.ok) throw new Error("game.wasm: " + res.status);
+    // The size is that of the unpacked file, Content-Length may be compressed.
+    const total = Number("SIZE");
+    let got = 0;
+    const counted = res.body.pipeThrough(new TransformStream({
+      transform(chunk, out) {
+        got += chunk.length;
+        if (total) play.textContent = "LOADING " + Math.min(99, Math.floor(got / total * 100)) + "%";
+        out.enqueue(chunk);
+      },
+    }));
+    const go = new Go();
+    const stage = new URLSearchParams(location.search).get("stage");
+    go.argv = stage ? ["game", stage] : ["game"];
+    const headers = { "Content-Type": "application/wasm" };
+    const { instance } = await WebAssembly.instantiateStreaming(new Response(counted, { headers }), go.importObject);
+    play.textContent = "PLAY";
+    play.disabled = false;
+    play.focus();
+    play.onclick = async () => {
+      play.onclick = null;
+      if (window.padUsed()) await fullscreen();
+      intro.hidden = true;
+      go.run(instance).then(() => {
+        // The game never ends by itself, so something is missing.
+        intro.hidden = false;
+        play.disabled = true;
+        play.textContent = "THE GAME STOPPED, IS WEBGL ON?";
+      });
+    };
+  }
+
+  load().catch((err) => {
+    console.error(err);
+    play.textContent = "COULD NOT LOAD THE GAME";
+  });
+</script>
+</body>
+</html>
