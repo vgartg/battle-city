@@ -1,0 +1,70 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: ubuntu-latest, name: linux-amd64, goos: linux, goarch: amd64 }
+          - { os: ubuntu-latest, name: windows-amd64, goos: windows, goarch: amd64, ext: .exe }
+          - { os: macos-latest, name: darwin-arm64, goos: darwin, goarch: arm64 }
+          - { os: macos-latest, name: darwin-amd64, goos: darwin, goarch: amd64 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - if: matrix.goos == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libgl1-mesa-dev libxcursor-dev libxi-dev libxinerama-dev libxrandr-dev libxxf86vm-dev
+      - env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          CGO_ENABLED: ${{ matrix.goos == 'windows' && '0' || '1' }}
+        run: |
+          go build -trimpath -ldflags "-s -w" -o out/battle-city${{ matrix.ext }} ./cmd/game
+          cp README.md LICENSE out/
+          cd out && zip -r ../battle-city-${{ github.ref_name }}-${{ matrix.name }}.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: "*.zip"
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: |
+          ./web/build.sh
+          cd dist/web && zip -r ../../battle-city-${{ github.ref_name }}-web.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web
+          path: "*.zip"
+
+  publish:
+    needs: [build, web]
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - run: |
+          gh release view "$TAG" || gh release create "$TAG" --title "$TAG" --generate-notes
+          gh release upload "$TAG" *.zip --clobber
