@@ -2,6 +2,7 @@ package entities
 
 import (
 	"fmt"
+	"image/color"
 	"math"
 	"strconv"
 
@@ -41,8 +42,9 @@ type Tank struct {
 	Stars  int
 	Flash  bool // carries a power-up
 
-	slide  int // steps left to glide on ice
-	born   int // steps until it is really there
+	slide  int  // steps left to glide on ice
+	hunter bool // never loses interest in the players
+	born   int  // steps until it is really there
 	age    int
 	tread  float64
 	reload int
@@ -74,7 +76,7 @@ func (w *World) lineUp(t *Tank, v float64, at func(float64) engine.Rect) float64
 
 // free reports whether a tank may stand in a box.
 func (w *World) free(t *Tank, r engine.Rect) bool {
-	if w.Field.solid(r, true) {
+	if w.Field.solid(r, true) || r.Overlaps(eagle) {
 		return false
 	}
 	for _, o := range w.tanks() {
@@ -124,12 +126,26 @@ func (w *World) fire(t *Tank) bool {
 	} else {
 		y = math.Round(y/Cell) * Cell
 	}
+	if t.Kind == Boss && t.Enemy {
+		return w.fan(t, x+dx*6, y+dy*6)
+	}
 	b := &Bullet{X: x + dx*6, Y: y + dy*6, Dir: t.Dir, Speed: t.Shell, Pierce: t.Pierce, from: t}
 	b.px, b.py = b.X, b.Y
 	w.Bullets = append(w.Bullets, b)
 	if !t.Enemy {
 		w.sound("shot")
 	}
+	return true
+}
+
+// fan fires three bullets at once, the outer two drift aside.
+func (w *World) fan(t *Tank, x, y float64) bool {
+	for i := -1; i <= 1; i++ {
+		b := &Bullet{X: x, Y: y, Dir: t.Dir, Speed: t.Shell, Drift: float64(i) * t.Shell * 0.35, from: t}
+		b.px, b.py = x, y
+		w.Bullets = append(w.Bullets, b)
+	}
+	t.shots += 2 // one is counted already
 	return true
 }
 
@@ -151,8 +167,14 @@ func (t *Tank) sprite() string {
 		return "p" + strconv.Itoa(t.Stars+1) + "/" + [2]string{"yellow", "green"}[t.Player]
 	}
 	name := specs[t.Kind].name
-	if t.Flash && t.age/8%2 == 0 {
+	if t.Flash && t.Kind != Boss && t.age/8%2 == 0 {
 		return name + "/red"
+	}
+	if t.Kind == Boss {
+		if t.HP <= 3 && t.age/6%2 == 0 {
+			return name + "/silver"
+		}
+		return name + "/boss"
 	}
 	if t.Kind == Armor {
 		// The paint shows how much it can still take.
@@ -168,6 +190,11 @@ func (t *Tank) draw(c engine.Canvas, blend float64) {
 		return
 	}
 	c.Sprite(fmt.Sprintf("tank/%s/%d%d", t.sprite(), t.Dir, int(t.tread/2)%2), x, y)
+	if t.Kind == Boss {
+		full := float64(specs[Boss].hp)
+		c.Rect(x, y-3, Tank16, 2, color.RGBA{99, 99, 99, 255})
+		c.Rect(x, y-3, Tank16*float64(t.HP)/full, 2, color.RGBA{216, 40, 0, 255})
+	}
 	if t.Shield > 0 {
 		c.Sprite("fx/shield"+strconv.Itoa(t.Shield/4%2), x, y)
 	}

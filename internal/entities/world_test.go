@@ -241,3 +241,35 @@ func TestLives(t *testing.T) {
 		t.Error("no lives, still playing")
 	}
 }
+
+func TestBossFiresAFan(t *testing.T) {
+	w := ready(empty())
+	b := newEnemy(Boss, 96, 40)
+	b.born = 0
+	w.Enemies = append(w.Enemies, b)
+	if !w.fire(b) || len(w.Bullets) != 3 {
+		t.Fatalf("%d bullets", len(w.Bullets))
+	}
+	b.reload = 0
+	if w.fire(b) {
+		t.Error("fired again before the first volley landed")
+	}
+	w.moveBullets()
+	if l, m, r := w.Bullets[0], w.Bullets[1], w.Bullets[2]; !(l.X > m.X && m.X > r.X) || m.X != 104 {
+		t.Errorf("bullets at %v %v %v", l.X, m.X, r.X)
+	}
+	for range 8 {
+		w.hitTanks(&Bullet{X: 104, Y: 48, from: w.Players[0]})
+	}
+	if !b.Dead || w.Crew[0].Score < 2000 {
+		t.Errorf("dead %v, score %d", b.Dead, w.Crew[0].Score)
+	}
+}
+
+func TestNobodyDrivesOverTheBase(t *testing.T) {
+	w := ready(empty())
+	run(w, 200, engine.BtnRight)
+	if x := w.Players[0].X; x != baseX-Tank16 {
+		t.Errorf("stopped at %v", x)
+	}
+}

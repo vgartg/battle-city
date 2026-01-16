@@ -106,7 +106,7 @@ func (t *tally) Draw(f engine.Frame) {
 		c.TextTint(fmt.Sprintf("%8d", crew.Score), sides[i], 60, ui.Amber)
 	}
 	for k := entities.Kind(0); k < entities.Kinds; k++ {
-		y := 84 + float64(k)*24
+		y := 80 + float64(k)*21
 		if int(k) > t.row {
 			break
 		}
@@ -120,7 +120,7 @@ func (t *tally) Draw(f engine.Frame) {
 			c.TextTint(fmt.Sprintf("%5d", n*k.Points()), [2]float64{32, 176}[i], y, ui.White)
 		}
 	}
-	y := 84 + float64(entities.Kinds)*24
+	y := 80 + float64(entities.Kinds)*21
 	c.Rect(96, y-6, 64, 2, ui.White)
 	if t.row >= int(entities.Kinds) {
 		c.TextTint("TOTAL", 40, y, ui.White)

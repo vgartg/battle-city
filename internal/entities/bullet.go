@@ -8,6 +8,7 @@ type Bullet struct {
 	px, py float64
 	Dir    Dir
 	Speed  float64
+	Drift  float64 // sideways, for the fan of the boss
 	Pierce bool
 
 	from *Tank
@@ -38,8 +39,8 @@ func (w *World) moveBullets() {
 				continue
 			}
 			dx, dy := b.Dir.vec()
-			b.X += dx * b.Speed / hops
-			b.Y += dy * b.Speed / hops
+			b.X += (dx*b.Speed - dy*b.Drift) / hops
+			b.Y += (dy*b.Speed + dx*b.Drift) / hops
 			w.hitWall(b)
 			w.hitBase(b)
 			w.hitTanks(b)
@@ -87,7 +88,7 @@ func (b *Bullet) pop(w *World) {
 }
 
 func (w *World) hitBase(b *Bullet) {
-	if b.gone || w.BaseDead || !b.box().Overlaps(engine.Rect{X: baseX, Y: baseY, W: Tank16, H: Tank16}) {
+	if b.gone || w.BaseDead || !b.box().Overlaps(eagle) {
 		return
 	}
 	b.pop(w)

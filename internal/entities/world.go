@@ -12,6 +12,8 @@ const (
 	baseY = 24 * Cell
 )
 
+var eagle = engine.Rect{X: baseX, Y: baseY, W: Tank16, H: Tank16}
+
 // Crew is what a player keeps between stages.
 type Crew struct {
 	Score int
@@ -56,9 +58,9 @@ type World struct {
 func NewWorld(l *level.Level, crew []*Crew, seed uint64) *World {
 	w := &World{
 		Field: newField(l), Crew: crew, spawns: l.Spawns, start: l.Start,
-		rng: rand.New(rand.NewPCG(seed, seed)), pause: 190 - 4*l.Number,
+		rng: rand.New(rand.NewPCG(seed, seed)), pause: pauseOf(l.Number),
 	}
-	w.mood = w.pause * 8
+	w.mood = max(900, w.pause*8)
 	for _, name := range l.Enemies {
 		w.Queue = append(w.Queue, kindOf(name))
 	}

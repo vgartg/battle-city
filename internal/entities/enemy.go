@@ -10,6 +10,7 @@ const (
 	Fast
 	Power
 	Armor
+	Boss
 	Kinds // how many there are
 )
 
@@ -27,13 +28,19 @@ var specs = [Kinds]spec{
 	Fast:  {"fast", 2, 1, 2, 24, 200},
 	Power: {"power", 3, 0.5, 4, 16, 300},
 	Armor: {"armor", 4, 0.5, 2, 24, 400},
+	Boss:  {"boss", 8, 0.5, 3, 70, 2000},
 }
 
 // Points are given for a wreck.
 func (k Kind) Points() int { return specs[k].points }
 
 // Sprite is the tank in its usual paint.
-func (k Kind) Sprite() string { return specs[k].name + "/silver" }
+func (k Kind) Sprite() string {
+	if k == Boss {
+		return "boss/boss"
+	}
+	return specs[k].name + "/silver"
+}
 
 func kindOf(name string) Kind {
 	for k, s := range specs {
@@ -66,7 +73,8 @@ func (w *World) spawn() {
 			continue
 		}
 		w.Queue = w.Queue[1:]
-		t.Flash = flashing(w.sent)
+		t.Flash = flashing(w.sent) || t.Kind == Boss
+		t.hunter = w.sent%2 == 1
 		w.sent++
 		if t.Flash {
 			w.Item = nil // the old one is gone when the next carrier comes
@@ -95,7 +103,7 @@ func (w *World) clearOfTanks(t *Tank) bool {
 }
 
 // think is the whole mind of an enemy. It wanders at first, then hunts the
-// player, and in the end goes for the base.
+// player, and in the end every other one goes for the base.
 func (w *World) think(t *Tank) {
 	aligned := int(t.X*4)%(Cell*4) == 0 && int(t.Y*4)%(Cell*4) == 0
 	if aligned && w.rng.IntN(16) == 0 {
@@ -117,9 +125,9 @@ func (w *World) think(t *Tank) {
 func (w *World) course(t *Tank) Dir {
 	target := engine.Rect{X: baseX, Y: baseY}
 	switch age := w.Tick / w.mood; {
-	case age == 0 || w.rng.IntN(4) == 0:
+	case age == 0 || w.rng.IntN(2) == 0:
 		return Dir(w.rng.IntN(4))
-	case age == 1:
+	case age == 1 || t.hunter:
 		if p := w.prey(t); p != nil {
 			target = p.box()
 		}
@@ -146,4 +154,13 @@ func (w *World) prey(t *Tank) (best *Tank) {
 		}
 	}
 	return best
+}
+
+// pauseOf is the time between two enemies. The original stages come faster and
+// faster, the ones after them have bigger armies and give some air.
+func pauseOf(stage int) int {
+	if stage > 35 {
+		return 150 - stage
+	}
+	return 190 - 4*stage
 }
