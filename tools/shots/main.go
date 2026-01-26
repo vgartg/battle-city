@@ -122,7 +122,7 @@ func main() {
 	start := flag.Int("start", 0, "stage to start at")
 	flag.Parse()
 
-	c := &camera{words: strings.Fields(*script), out: *out, bots: [2]*bot.Bot{{}, {Player: 1}}}
+	c := &camera{words: strings.Fields(*script), out: *out, bots: [2]*bot.Bot{{Reach: 200}, {Player: 1, Reach: 300}}}
 	if _, err := fmt.Sscanf(*size, "%dx%d", &c.w, &c.h); err != nil {
 		log.Fatal(err)
 	}

@@ -18,6 +18,7 @@ var buttons = [4]engine.Buttons{engine.BtnUp, engine.BtnRight, engine.BtnDown, e
 // Bot drives one player.
 type Bot struct {
 	Player int
+	Reach  float64 // how far from the base it goes
 	last   [2]float64
 	stuck  int
 	shake  int
@@ -32,10 +33,16 @@ func (b *Bot) Next(w *entities.World) engine.Buttons {
 	if d, ok := b.threat(w, t); ok {
 		return b.shoot(w, t, d)
 	}
+	// Of those in the line of fire, the one closest to the base.
+	best, dir := math.Inf(1), -1
 	for _, e := range w.Enemies {
-		if d, ok := aim(w, t, e.X+8, e.Y+8); ok && !e.Dead && e.Y >= 0 {
-			return b.shoot(w, t, d)
+		home := math.Hypot(e.X-96, e.Y-192)
+		if d, ok := aim(w, t, e.X+8, e.Y+8); ok && !e.Dead && home < best {
+			best, dir = home, d
 		}
+	}
+	if dir >= 0 {
+		return b.shoot(w, t, dir)
 	}
 	return b.travel(w, t)
 }
@@ -93,17 +100,21 @@ func aim(w *entities.World, t *entities.Tank, x, y float64) (int, bool) {
 		return 0, false
 	}
 	n := int((math.Abs(dx) + math.Abs(dy)) / 8)
+	bricks := 0
 	cx, cy := int(t.X+8)/8, int(t.Y+8)/8
 	for i := 1; i < n; i++ {
 		px, py := cx+steps[d][0]*i, cy+steps[d][1]*i
 		for k := range 2 {
 			x, y := px-k*(1-abs(steps[d][0])), py-k*(1-abs(steps[d][1]))
-			if c := w.Field.At(x, y); c == level.Steel && !t.Pierce {
+			switch c := w.Field.At(x, y); {
+			case c == level.Steel && !t.Pierce:
 				return 0, false
+			case c == level.Brick:
+				bricks++
 			}
 		}
 	}
-	return d, true
+	return d, bricks < 4
 }
 
 func abs(v int) int { return max(v, -v) }
@@ -139,15 +150,17 @@ func (b *Bot) travel(w *entities.World, t *entities.Tank) engine.Buttons {
 }
 
 func (b *Bot) goal(w *entities.World, t *entities.Tank) (level.Point, bool) {
-	if w.Item != nil {
+	if w.Item != nil && math.Hypot(w.Item.X-96, w.Item.Y-192) < b.Reach {
 		return level.Point{int(w.Item.X) / 8, int(w.Item.Y) / 8}, true
 	}
 	best := math.Inf(1)
 	var p level.Point
 	for _, e := range w.Enemies {
-		// The one closest to the base first.
-		d := math.Hypot(e.X-96, e.Y-192) + 0.5*math.Hypot(e.X-t.X, e.Y-t.Y)
-		if !e.Dead && d < best {
+		// The one closest to the base first. Those far away can wait, chasing
+		// them leaves the base alone.
+		home := math.Hypot(e.X-96, e.Y-192)
+		d := home + 0.3*math.Hypot(e.X-t.X, e.Y-t.Y)
+		if !e.Dead && home < b.Reach && d < best {
 			best = d
 			p = level.Point{int(math.Round(e.X / 8)), int(math.Round(e.Y / 8))}
 		}
@@ -155,7 +168,7 @@ func (b *Bot) goal(w *entities.World, t *entities.Tank) (level.Point, bool) {
 	if best < math.Inf(1) {
 		return p, true
 	}
-	return level.Point{12, 20}, true
+	return level.Point{12, 19}, true
 }
 
 // blocked returns the hardest tile in front of a tank.

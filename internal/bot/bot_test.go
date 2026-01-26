@@ -14,9 +14,9 @@ import (
 func play(t *testing.T, l *level.Level, seed uint64) (won bool, w *entities.World) {
 	t.Helper()
 	crew := entities.NewCrew()
-	crew.Lives = 30 // the bot is not that good
+	crew.Lives, crew.Stars = 30, 3 // the bot is not that good
 	w = entities.NewWorld(l, []*entities.Crew{crew}, seed)
-	b := &Bot{}
+	b := &Bot{Reach: []float64{120, 90, 160, 300}[seed%4]}
 	for range 60 * 60 * 15 {
 		w.Update([2]engine.Buttons{b.Next(w)})
 		if w.Over() {
