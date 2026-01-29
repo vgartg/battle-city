@@ -39,6 +39,7 @@ type World struct {
 	BaseDead bool
 	Crew     []*Crew
 	Item     *Item
+	Wave     int      // counts in survival, 0 on usual stages
 	Freeze   int      // steps the enemies stand still
 	Sounds   []string // what to play after this step
 
@@ -153,6 +154,9 @@ func (w *World) Update(held [2]engine.Buttons) {
 			w.think(t)
 		}
 	}
+	if w.Wave > 0 && w.Clear() && !w.Over() {
+		w.nextWave()
+	}
 	w.collect()
 	w.moveBullets()
 	w.Enemies = sweep(w.Enemies, func(t *Tank) bool { return t.Dead })
@@ -160,6 +164,10 @@ func (w *World) Update(held [2]engine.Buttons) {
 }
 
 func (w *World) steer(t *Tank, held engine.Buttons) {
+	if t.Stun > 0 {
+		t.Stun--
+		return
+	}
 	moving := false
 	for d, btn := range dirButtons {
 		if held.Has(btn) {

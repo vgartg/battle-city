@@ -180,6 +180,9 @@ func (p *play) Draw(f engine.Frame) {
 	field := c.At(fieldX, fieldY)
 	p.world.Draw(field, blend)
 	p.hud(c)
+	if p.world.Calm() && p.world.Tick/16%4 != 3 && !p.world.Over() {
+		c.TextTint(fmt.Sprintf("WAVE %d", p.world.Wave), fieldX+80, 104, ui.White)
+	}
 	if p.world.Over() {
 		y := max(104, 224-float64(p.end))
 		c.TextTint("GAME", fieldX+88, y, ui.Red)
@@ -235,8 +238,14 @@ func (p *play) hud(c *assets.Canvas) {
 		c.Sprite([2]string{"ui/life", "ui/life2"}[i], 232, y+8)
 		c.TextTint(fmt.Sprint(max(0, crew.Lives-1)), 240, y+8, ui.Black)
 	}
+	n := p.level.Number
+	if w.Wave > 0 {
+		n = w.Wave
+	}
 	c.Sprite("ui/flag", 232, 184)
-	ui.Right(c, fmt.Sprint(p.level.Number), 248, 200, ui.Black)
+	if n > 0 {
+		ui.Right(c, fmt.Sprint(n), 248, 200, ui.Black)
+	}
 
 	c.TextTint(fmt.Sprintf("1P %06d", p.crew[0].Score), 16, 5, ui.Black)
 	if len(p.crew) == 2 {
