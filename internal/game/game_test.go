@@ -128,3 +128,44 @@ func TestMenus(t *testing.T) {
 		t.Errorf("settings: %+v", s)
 	}
 }
+
+func TestSurvivalKeepsRecords(t *testing.T) {
+	tb := newTable(t)
+	tb.survival(1)
+	tb.wait(introTime + 1)
+	p := scene[*play](tb)
+	p.world.Queue, p.world.Enemies = nil, nil
+	tb.wait(2)
+	if p.world.Wave != 2 {
+		t.Fatalf("wave %d", p.world.Wave)
+	}
+	p.crew[0].Score = 777
+	p.world.BaseDead = true
+	tb.wait(overTime + 2)
+	scene[*board](tb)
+	if r := tb.Save.Survival; len(r) != 1 || r[0].Score != 777 || r[0].Wave != 2 {
+		t.Errorf("records: %+v", r)
+	}
+}
+
+func TestTwoPlayers(t *testing.T) {
+	tb := newTable(t)
+	tb.campaign(1, 2)
+	tb.wait(introTime + 60)
+	p := scene[*play](tb)
+	tb.held = [2]engine.Buttons{engine.BtnUp, engine.BtnUp}
+	tb.wait(40)
+	for i, pl := range p.world.Players {
+		if pl.Y >= 24*8 {
+			t.Errorf("player %d did not move", i+1)
+		}
+	}
+	p.crew[0].Kills[0], p.crew[1].Kills[0] = 3, 5
+	before := p.crew[1].Score
+	p.world.Queue, p.world.Enemies = nil, nil
+	tb.held = [2]engine.Buttons{}
+	tb.wait(clearTime + 200)
+	if got := p.crew[1].Score - before; got != teamBonus {
+		t.Errorf("bonus %d", got)
+	}
+}

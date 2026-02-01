@@ -19,7 +19,9 @@ func (a *App) title() {
 	t := &title{app: a, y: engine.ScreenH}
 	items := []ui.Item{
 		{Label: "NEW GAME", Pick: func() { a.campaign(1, 1) }},
+		{Label: "2 PLAYERS", Pick: func() { a.campaign(1, 2) }},
 		{Label: "LEVEL SELECT", Pick: func() { a.pickStage() }},
+		{Label: "SURVIVAL", Pick: func() { a.survival(1) }},
 		{Label: "SETTINGS", Pick: func() { a.settings() }},
 	}
 	if n := a.Save.Unlocked; n > 1 {

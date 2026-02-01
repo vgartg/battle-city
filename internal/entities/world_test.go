@@ -273,3 +273,55 @@ func TestNobodyDrivesOverTheBase(t *testing.T) {
 		t.Errorf("stopped at %v", x)
 	}
 }
+
+func TestWavesGrow(t *testing.T) {
+	w := NewSurvival(level.New(), []*Crew{NewCrew()}, 3)
+	size := 0
+	for wave := 1; wave <= 12; wave++ {
+		if w.Wave != wave {
+			t.Fatalf("wave %d, want %d", w.Wave, wave)
+		}
+		if len(w.Queue) < size {
+			t.Errorf("wave %d is smaller than the one before", wave)
+		}
+		size = min(len(w.Queue), 30)
+		if boss := w.Queue[len(w.Queue)-1] == Boss; boss != (wave%5 == 0) {
+			t.Errorf("wave %d: boss %v", wave, boss)
+		}
+		w.Queue, w.Enemies = nil, nil
+		w.Players[0].Shield = 1000
+		run(w, 1, 0)
+	}
+}
+
+func TestFriendlyFireStuns(t *testing.T) {
+	w := NewWorld(empty(), []*Crew{NewCrew(), NewCrew()}, 1)
+	w.Queue = nil
+	run(w, spawnTime, 0)
+	a, b := w.Players[0], w.Players[1]
+	b.Shield = 0
+	w.hitTanks(&Bullet{X: b.X + 8, Y: b.Y + 8, from: a})
+	x := b.X
+	w.Update([2]engine.Buttons{0, engine.BtnRight})
+	if b.Dead || b.X != x {
+		t.Errorf("dead %v, moved %v", b.Dead, b.X-x)
+	}
+	for range stunTime {
+		w.Update([2]engine.Buttons{0, engine.BtnRight})
+	}
+	if b.X == x {
+		t.Error("still stunned")
+	}
+}
+
+func TestTwoPlayersShareTheBase(t *testing.T) {
+	w := NewWorld(empty(), []*Crew{NewCrew(), NewCrew()}, 1)
+	w.Crew[0].Lives = 0
+	if w.Over() {
+		t.Error("the second player is still there")
+	}
+	w.Crew[1].Lives = 0
+	if !w.Over() {
+		t.Error("nobody is left")
+	}
+}

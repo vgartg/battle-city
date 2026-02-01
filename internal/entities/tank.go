@@ -40,6 +40,7 @@ type Tank struct {
 	Player int // 0 or 1
 	Shield int // steps of protection left
 	Stars  int
+	Stun   int  // steps it cannot move after a shot by the other player
 	Flash  bool // carries a power-up
 
 	slide  int  // steps left to glide on ice
@@ -184,6 +185,9 @@ func (t *Tank) sprite() string {
 }
 
 func (t *Tank) draw(c engine.Canvas, blend float64) {
+	if t.Stun/8%2 == 1 {
+		return
+	}
 	x, y := t.px+(t.X-t.px)*blend, t.py+(t.Y-t.py)*blend
 	if t.born > 0 {
 		c.Sprite("fx/spawn"+strconv.Itoa([...]int{0, 1, 2, 3, 2, 1}[t.born/3%6]), x, y)

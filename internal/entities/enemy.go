@@ -53,6 +53,7 @@ func kindOf(name string) Kind {
 
 const (
 	maxEnemies = 4
+	maxForTwo  = 6
 	spawnTime  = 48 // the star blinks this long before a tank appears
 )
 
@@ -62,7 +63,7 @@ func (w *World) spawn() {
 		w.wait--
 		return
 	}
-	if len(w.Queue) == 0 || len(w.Enemies) >= maxEnemies {
+	if len(w.Queue) == 0 || len(w.Enemies) >= w.room() {
 		return
 	}
 	for range w.spawns {
@@ -83,6 +84,14 @@ func (w *World) spawn() {
 		w.wait = w.pause
 		return
 	}
+}
+
+// room is how many enemies fight at once.
+func (w *World) room() int {
+	if len(w.Players) == 2 {
+		return maxForTwo
+	}
+	return maxEnemies
 }
 
 func newEnemy(k Kind, x, y float64) *Tank {

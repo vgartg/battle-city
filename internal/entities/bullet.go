@@ -111,9 +111,13 @@ func (w *World) hitTanks(b *Bullet) {
 	}
 }
 
+// stunTime is how long a hit by a friend hurts.
+const stunTime = 180
+
 // damage takes one hit point.
 func (w *World) damage(t, by *Tank) {
 	if !t.Enemy && !by.Enemy {
+		t.Stun = stunTime
 		return
 	}
 	if t.Flash {
