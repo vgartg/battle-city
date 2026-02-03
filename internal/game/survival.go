@@ -33,10 +33,23 @@ func (a *App) survival(players int) {
 	}
 }
 
-// records shows the ten best runs. The new one, if any, blinks.
+// lobby is where a run starts from.
+func (a *App) lobby() {
+	a.table(-1, []ui.Item{
+		{Label: "1 PLAYER", Pick: func() { a.survival(1) }},
+		{Label: "2 PLAYERS", Pick: func() { a.survival(2) }},
+		{Label: "BACK", Pick: a.title},
+	})
+}
+
+// records shows how a run ended.
 func (a *App) records(place int, again func()) {
-	items := []ui.Item{{Label: "PLAY AGAIN", Pick: again}, {Label: "MENU", Pick: a.title}}
-	a.show(&board{app: a, song: "title", back: a.title, menu: ui.Menu{X: 96, Y: 200, Gap: 18, Beep: a.Audio.Play, Items: items},
+	a.table(place, []ui.Item{{Label: "PLAY AGAIN", Pick: again}, {Label: "MENU", Pick: a.title}})
+}
+
+// table lists the ten best runs. The new one, if any, blinks.
+func (a *App) table(place int, items []ui.Item) {
+	a.show(&board{app: a, song: "title", back: a.title, menu: ui.Menu{X: 96, Y: 200, Gap: 14, Beep: a.Audio.Play, Items: items},
 		draw: func(b *board, f engine.Frame) {
 			c := a.canvas(f)
 			c.Fill(ui.Black)
@@ -48,6 +61,9 @@ func (a *App) records(place int, again func()) {
 					col = ui.Red
 				}
 				c.TextTint(fmt.Sprintf("%2d %4d  %6d  %s", i+1, r.Wave, r.Score, r.Date), 24, 50+float64(i*14), col)
+			}
+			if len(a.Save.Survival) == 0 {
+				ui.Center(c, "NO RECORDS YET", 100, ui.Dim)
 			}
 			if place == 0 {
 				ui.Center(c, "NOT IN THE TOP TEN THIS TIME", 184, ui.Dim)
