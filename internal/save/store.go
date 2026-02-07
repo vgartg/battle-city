@@ -39,3 +39,9 @@ func write(path string, b []byte) error {
 	}
 	return os.Rename(tmp, path)
 }
+
+// Export writes a file next to the save and tells where it is.
+func Export(name string, b []byte) (string, error) {
+	path := filepath.Join(filepath.Dir(DefaultPath()), name)
+	return path, write(path, b)
+}

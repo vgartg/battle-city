@@ -82,8 +82,9 @@ func (c *camera) do(word string) error {
 	}
 	var x, y float64
 	if _, err := fmt.Sscanf(word, "c%f,%f", &x, &y); err == nil {
-		c.app.Input.Point = engine.Pointer{X: x, Y: y, Clicked: true, Moved: true}
+		c.app.Input.Point = engine.Pointer{X: x, Y: y, Down: true, Clicked: true, Moved: true}
 		c.step(0)
+		c.app.Input.Point.Down = false
 		return nil
 	}
 	n, err := strconv.Atoi(strings.TrimPrefix(word, "w"))

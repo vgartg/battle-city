@@ -43,3 +43,13 @@ func putAside(path string) error {
 func write(path string, b []byte) error {
 	return storage(func(s js.Value) { s.Call("setItem", path, string(b)) })
 }
+
+// Export offers a file for download.
+func Export(name string, b []byte) (string, error) {
+	doc := js.Global().Get("document")
+	a := doc.Call("createElement", "a")
+	a.Set("href", "data:application/json;charset=utf-8,"+js.Global().Call("encodeURIComponent", string(b)).String())
+	a.Set("download", name)
+	a.Call("click")
+	return "DOWNLOADED", nil
+}
