@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"battlecity/internal/engine"
+	"battlecity/internal/level"
 )
 
 // table is an app without a window whose buttons are pushed by a test.
@@ -167,5 +168,78 @@ func TestTwoPlayers(t *testing.T) {
 	tb.wait(clearTime + 200)
 	if got := p.crew[1].Score - before; got != teamBonus {
 		t.Errorf("bonus %d", got)
+	}
+}
+
+func TestEditor(t *testing.T) {
+	tb := newTable(t)
+	tb.editor()
+	e := scene[*editor](tb)
+	tb.push(engine.BtnFire) // a brick tile in the middle
+	if e.level.At(12, 12) != level.Brick || e.level.At(13, 13) != level.Brick {
+		t.Error("nothing is painted")
+	}
+
+	// Steel must not lock in a tank, and nothing replaces the base.
+	e.brush = 2
+	e.x, e.y = 0, 0
+	e.paint()
+	e.x, e.y = 12, 24
+	e.paint()
+	if err := e.level.Check(); err != nil {
+		t.Error(err)
+	}
+
+	// A new spawn, then away with it.
+	e.brush = 6
+	e.x, e.y = 6, 6
+	tb.push(engine.BtnFire)
+	if len(e.level.Spawns) != 4 {
+		t.Errorf("%d spawns", len(e.level.Spawns))
+	}
+	tb.push(engine.BtnFire)
+	if len(e.level.Spawns) != 3 {
+		t.Errorf("%d spawns", len(e.level.Spawns))
+	}
+
+	pick := func(label string) {
+		t.Helper()
+		for i, it := range e.menu.Items {
+			if it.Label == label {
+				e.menu.Cursor = i
+				tb.push(engine.BtnFire)
+				return
+			}
+		}
+		t.Fatalf("no %q in the menu", label)
+	}
+	tb.push(engine.BtnStart)
+	pick("SAVE")
+	if tb.Save.Own[0] == nil || tb.Save.Own[0].At(12, 12) != level.Brick {
+		t.Fatal("the slot is empty")
+	}
+	tb.push(engine.BtnStart)
+	pick("CLEAR ALL")
+	tb.push(engine.BtnStart)
+	pick("LOAD")
+	if e.level.At(12, 12) != level.Brick {
+		t.Error("the stage did not come back")
+	}
+	tb.push(engine.BtnStart)
+	pick("ENEMIES...")
+	e.menu.Cursor = 4
+	tb.push(engine.BtnRight, engine.BtnRight)
+	pick("DONE")
+	if n := len(e.level.Enemies); n != 22 || e.level.Enemies[21] != "boss" {
+		t.Errorf("%d enemies", n)
+	}
+
+	tb.push(engine.BtnStart)
+	pick("TEST PLAY")
+	tb.wait(introTime)
+	scene[*play](tb).world.BaseDead = true
+	tb.wait(overTime + 2)
+	if scene[*editor](tb) != e {
+		t.Error("another editor")
 	}
 }

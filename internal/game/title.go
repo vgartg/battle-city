@@ -21,13 +21,14 @@ func (a *App) title() {
 		{Label: "NEW GAME", Pick: func() { a.campaign(1, 1) }},
 		{Label: "2 PLAYERS", Pick: func() { a.campaign(1, 2) }},
 		{Label: "LEVEL SELECT", Pick: func() { a.pickStage() }},
-		{Label: "SURVIVAL", Pick: func() { a.survival(1) }},
+		{Label: "SURVIVAL", Pick: func() { a.lobby() }},
+		{Label: "STAGE EDITOR", Pick: func() { a.editor() }},
 		{Label: "SETTINGS", Pick: func() { a.settings() }},
 	}
 	if n := a.Save.Unlocked; n > 1 {
 		items = append([]ui.Item{{Label: fmt.Sprintf("CONTINUE STAGE %d", n), Pick: func() { a.campaign(n, 1) }}}, items...)
 	}
-	t.menu = ui.Menu{Items: items, X: 80, Y: 128, Gap: 14, Beep: a.Audio.Play}
+	t.menu = ui.Menu{Items: items, X: 80, Y: 114, Gap: 13, Beep: a.Audio.Play}
 	a.show(t)
 }
 
@@ -57,6 +58,6 @@ func (t *title) Draw(f engine.Frame) {
 		if engine.Touch() {
 			hint = "TAP TO PLAY"
 		}
-		ui.Center(c, hint, 222, ui.Dim)
+		ui.Center(c, hint, 227, ui.Dim)
 	}
 }

@@ -33,6 +33,7 @@ type play struct {
 	tick  int
 
 	restart func()
+	quit    func()
 	won     func()
 	lost    func()
 }
@@ -68,7 +69,7 @@ func (a *App) stage(n int, crew []*entities.Crew) {
 // start opens the curtain over a stage. The caller decides what comes after.
 func (a *App) start(l *level.Level, crew []*entities.Crew) *play {
 	a.Input.Two = len(crew) == 2
-	p := &play{app: a, level: l, crew: crew, world: entities.NewWorld(l, crew, a.seed())}
+	p := &play{app: a, level: l, crew: crew, world: entities.NewWorld(l, crew, a.seed()), quit: a.title}
 	a.show(p)
 	a.Audio.Music("")
 	a.Audio.Play("start")
@@ -154,7 +155,7 @@ func (p *play) stop() {
 	p.pause = &ui.Menu{X: 96, Y: 104, Gap: 18, Beep: p.app.Audio.Play, Items: []ui.Item{
 		{Label: "RESUME", Pick: p.resume},
 		{Label: "RESTART", Pick: leave(p.restart)},
-		{Label: "QUIT", Pick: leave(p.app.title)},
+		{Label: "QUIT", Pick: leave(p.quit)},
 	}}
 }
 

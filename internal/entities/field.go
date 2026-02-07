@@ -160,3 +160,11 @@ func (f *Field) each(do func(x, y int, t byte)) {
 		}
 	}
 }
+
+// DrawLevel paints a stage nobody has played yet, for the editor.
+func DrawLevel(c engine.Canvas, l *level.Level) {
+	f := newField(l)
+	f.draw(c, 0)
+	c.Sprite("eagle", baseX, baseY)
+	f.drawTrees(c)
+}
