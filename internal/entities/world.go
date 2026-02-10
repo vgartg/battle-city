@@ -127,6 +127,8 @@ func (w *World) tanks() []*Tank {
 	return all
 }
 
+const slideTime = 28
+
 var dirButtons = [4]engine.Buttons{engine.BtnUp, engine.BtnRight, engine.BtnDown, engine.BtnLeft}
 
 // Update moves everything by one step.
@@ -163,26 +165,46 @@ func (w *World) Update(held [2]engine.Buttons) {
 	w.ageBooms()
 }
 
+// choose picks one direction when several are held: the one pushed last.
+func (t *Tank) choose(held engine.Buttons) (Dir, bool) {
+	fresh := held &^ t.held
+	t.held = held
+	for d, btn := range dirButtons {
+		if fresh.Has(btn) {
+			return Dir(d), true
+		}
+	}
+	if held.Has(dirButtons[t.Dir]) {
+		return t.Dir, true
+	}
+	for d, btn := range dirButtons {
+		if held.Has(btn) {
+			return Dir(d), true
+		}
+	}
+	return 0, false
+}
+
 func (w *World) steer(t *Tank, held engine.Buttons) {
 	if t.Stun > 0 {
 		t.Stun--
 		return
 	}
 	moving := false
-	for d, btn := range dirButtons {
-		if held.Has(btn) {
-			w.face(t, Dir(d))
-			w.drive(t, t.Speed)
-			moving = true
-			break
-		}
+	if d, ok := t.choose(held); ok {
+		w.face(t, d)
+		w.drive(t, t.Speed)
+		moving = true
 	}
 	switch {
 	case !w.Field.icy(t):
 		t.slide = 0
 	case moving:
-		t.slide = 28
+		t.slide = slideTime
 	case t.slide > 0:
+		if t.slide == slideTime {
+			w.sound("slide")
+		}
 		t.slide--
 		w.drive(t, t.Speed)
 	}
