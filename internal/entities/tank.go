@@ -43,6 +43,7 @@ type Tank struct {
 	Stun   int  // steps it cannot move after a shot by the other player
 	Flash  bool // carries a power-up
 
+	held   engine.Buttons
 	slide  int  // steps left to glide on ice
 	hunter bool // never loses interest in the players
 	born   int  // steps until it is really there

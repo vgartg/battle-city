@@ -325,3 +325,24 @@ func TestTwoPlayersShareTheBase(t *testing.T) {
 		t.Error("nobody is left")
 	}
 }
+
+func TestLastDirectionWins(t *testing.T) {
+	w := ready(empty())
+	p := w.Players[0]
+	for i, step := range []struct {
+		held engine.Buttons
+		want Dir
+	}{
+		{engine.BtnLeft, Left},
+		{engine.BtnLeft | engine.BtnUp, Up},
+		{engine.BtnLeft | engine.BtnUp, Up},
+		{engine.BtnLeft | engine.BtnUp | engine.BtnRight, Right},
+		{engine.BtnLeft | engine.BtnUp, Up},
+		{engine.BtnLeft, Left},
+	} {
+		run(w, 1, step.held)
+		if p.Dir != step.want {
+			t.Errorf("step %d: looks %d, want %d", i, p.Dir, step.want)
+		}
+	}
+}
