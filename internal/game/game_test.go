@@ -243,3 +243,21 @@ func TestEditor(t *testing.T) {
 		t.Error("another editor")
 	}
 }
+
+func TestEditorIgnoresTheTapThatOpenedIt(t *testing.T) {
+	tb := newTable(t)
+	tb.Input.Point = engine.Pointer{X: 100, Y: 100, Down: true}
+	tb.editor()
+	tb.wait(5)
+	e := scene[*editor](tb)
+	if e.level.At(10, 10) != level.Empty {
+		t.Error("painted without asking")
+	}
+	tb.Input.Point.Down = false
+	tb.wait(1)
+	tb.Input.Point.Down = true
+	tb.wait(1)
+	if e.level.At(10, 10) != level.Brick {
+		t.Error("does not paint any more")
+	}
+}

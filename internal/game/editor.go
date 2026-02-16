@@ -63,6 +63,7 @@ type editor struct {
 	fade  int // steps the note stays
 	hold  int
 	tick  int
+	busy  bool // the finger that opened or closed a menu is still down
 }
 
 func (a *App) editor() {
@@ -94,6 +95,9 @@ func (e *editor) Update(float64) {
 	e.tick++
 	e.fade = max(0, e.fade-1)
 	in := e.app.Input
+	if e.tick == 1 || e.menu != nil {
+		e.busy = true
+	}
 	if e.menu != nil {
 		if in.Pressed(engine.BtnBack) {
 			e.menu = nil
@@ -148,6 +152,9 @@ func (e *editor) step() int {
 }
 
 func (e *editor) point(p engine.Pointer) {
+	if e.busy = e.busy && p.Down; e.busy {
+		return
+	}
 	x, y := int(math.Floor((p.X-fieldX)/8)), int(math.Floor((p.Y-fieldY)/8))
 	if x >= 0 && y >= 0 && x < level.Size && y < level.Size {
 		if p.Down || p.Moved {
