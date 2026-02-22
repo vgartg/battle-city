@@ -53,6 +53,8 @@ GOOS=js GOARCH=wasm go build -o web/game.wasm ./cmd/wasm   # just the wasm
 ./web/build.sh                                             # whole page in dist/web
 ```
 
+Ready builds for Linux, Windows and macOS are on the [releases page](https://github.com/vgartg/battle-city/releases).
+
 Serve `dist/web` with anything, for example `python3 -m http.server -d dist/web`.
 
 Progress is kept in `save/save.json`, or in local storage in the browser.
