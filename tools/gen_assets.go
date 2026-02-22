@@ -514,9 +514,33 @@ func main() {
 	if err := b.write(); err != nil {
 		log.Fatal(err)
 	}
+	if err := b.icon("web/icon.png"); err != nil {
+		log.Fatal(err)
+	}
 	if err := sounds(); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// icon is the tank from the title for the browser tab.
+func (b book) icon(path string) error {
+	const zoom = 4
+	img := image.NewRGBA(image.Rect(0, 0, 16*zoom, 16*zoom))
+	for y := range 16 * zoom {
+		for x := range 16 * zoom {
+			if c := b["tank/p1/yellow/00"].at(x/zoom, y/zoom); c != '.' {
+				img.SetRGBA(x, y, nes[c])
+			}
+		}
+	}
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	if err := png.Encode(f, img); err != nil {
+		return err
+	}
+	return f.Close()
 }
 
 // sounds writes the effects as WAV files. Music is rendered at start-up, it
