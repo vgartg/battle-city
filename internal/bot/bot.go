@@ -22,10 +22,21 @@ type Bot struct {
 	last   [2]float64
 	stuck  int
 	shake  int
+	firing bool // held fire last step
 }
 
-// Next returns the buttons for the next step.
+// Next returns the buttons for the next step. The gun fires on a press, so the
+// bot lets go of fire every other step to keep shooting.
 func (b *Bot) Next(w *entities.World) engine.Buttons {
+	out := b.decide(w)
+	if out.Has(engine.BtnFire) && b.firing {
+		out &^= engine.BtnFire
+	}
+	b.firing = out.Has(engine.BtnFire)
+	return out
+}
+
+func (b *Bot) decide(w *entities.World) engine.Buttons {
 	t := w.Players[b.Player]
 	if t.Dead {
 		return 0

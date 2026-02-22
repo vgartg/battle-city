@@ -188,8 +188,12 @@ func (t *Tank) choose(held engine.Buttons) (Dir, bool) {
 func (w *World) steer(t *Tank, held engine.Buttons) {
 	if t.Stun > 0 {
 		t.Stun--
+		t.held = held
 		return
 	}
+	// Fire on the press, not while the key is down: a browser that loses the
+	// keyup must not leave the tank shooting on its own.
+	fire := held&^t.held&engine.BtnFire != 0
 	moving := false
 	if d, ok := t.choose(held); ok {
 		w.face(t, d)
@@ -208,7 +212,7 @@ func (w *World) steer(t *Tank, held engine.Buttons) {
 		t.slide--
 		w.drive(t, t.Speed)
 	}
-	if held.Has(engine.BtnFire) {
+	if fire {
 		w.fire(t)
 	}
 }
