@@ -170,9 +170,38 @@
   }
   document.addEventListener("touchmove", (e) => e.preventDefault(), { passive: false });
   if (navigator.maxTouchPoints > 0 && matchMedia("(pointer: coarse)").matches) root.classList.add("touch");
+
+  // The game reads the keyboard through these listeners instead of letting the
+  // engine poll it. A keyup is never missed, even when focus has moved to a
+  // button, and everything is dropped when the page is hidden or loses focus,
+  // so a held key can never get stuck down and fire on its own. The bytes are
+  // three button sets, same bits as internal/engine/input.go: arrows, then the
+  // WASD board, then Enter and Escape.
+  const START = 32, BACK = 64;
+  const board0 = { ArrowUp: UP, ArrowRight: RIGHT, ArrowDown: DOWN, ArrowLeft: LEFT, Space: FIRE, KeyJ: FIRE };
+  const board1 = { KeyW: UP, KeyD: RIGHT, KeyS: DOWN, KeyA: LEFT, KeyF: FIRE };
+  const boardS = { Enter: START, NumpadEnter: START, Escape: BACK };
+  const knows = (c) => c in board0 || c in board1 || c in boardS;
+  const downKeys = new Set();
+  let keys = 0;
+  const recompute = () => {
+    let a = 0, b = 0, s = 0;
+    for (const c of downKeys) { a |= board0[c] || 0; b |= board1[c] || 0; s |= boardS[c] || 0; }
+    keys = a | (b << 8) | (s << 16);
+  };
+  window.readKeys = () => keys;
+  const dropKeys = () => { downKeys.clear(); keys = 0; };
   addEventListener("keydown", (e) => {
     if (e.isTrusted) root.classList.remove("touch");
+    if (!knows(e.code)) return;
+    if (!e.repeat) { downKeys.add(e.code); recompute(); }
+    // Stop the page scrolling or a focused button firing on these keys.
+    if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
   }, true);
+  addEventListener("keyup", (e) => { if (downKeys.delete(e.code)) recompute(); }, true);
+  addEventListener("blur", dropKeys);
+  addEventListener("pagehide", dropKeys);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) dropKeys(); });
   addEventListener("contextmenu", (e) => e.preventDefault());
 
   // The whole page goes fullscreen, not just the canvas, or the buttons would

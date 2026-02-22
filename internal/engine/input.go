@@ -86,14 +86,20 @@ func (in *Input) Poll() {
 		in.Held = in.Source()
 		return
 	}
-	in.Held = [2]Buttons{arrows.held(), letters.held()}
+	// On the web the keyboard comes from our own listeners, which never miss a
+	// key release and clear on blur. Elsewhere ebiten polls the keys.
+	ar, le, sys := arrows.held(), letters.held(), system.held()
+	if v, ok := webKeys(); ok {
+		ar, le, sys = Buttons(v&0xff), Buttons(v>>8&0xff), Buttons(v>>16&0xff)
+	}
+	in.Held = [2]Buttons{ar, le}
 	if !in.Two {
-		in.Held = [2]Buttons{in.Held[0] | in.Held[1]}
+		in.Held = [2]Buttons{ar | le}
 	}
 	if in.Two && in.Swap {
 		in.Held[0], in.Held[1] = in.Held[1], in.Held[0]
 	}
-	in.Held[0] |= system.held()
+	in.Held[0] |= sys
 	one, two := pollTouch()
 	in.Held[0] |= one
 	in.Held[1] |= two

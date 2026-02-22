@@ -5,9 +5,19 @@ import "syscall/js"
 // The on-screen buttons live in web/index.html, which shares these functions.
 var (
 	readPad  = js.Global().Get("readPad")
+	readKeys = js.Global().Get("readKeys")
 	padUsed  = js.Global().Get("padUsed")
 	setupPad = js.Global().Get("setupPad")
 )
+
+// webKeys reads the keyboard from the page's own listeners. The low byte is the
+// arrow board, the next the letters, the next Enter and Escape; see index.html.
+func webKeys() (uint32, bool) {
+	if readKeys.Type() != js.TypeFunction {
+		return 0, false
+	}
+	return uint32(readKeys.Invoke().Int()), true
+}
 
 func pollTouch() (one, two Buttons) {
 	if readPad.Type() != js.TypeFunction {

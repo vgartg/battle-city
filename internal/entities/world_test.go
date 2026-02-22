@@ -70,27 +70,27 @@ func TestBrickFallsApart(t *testing.T) {
 	}
 }
 
-// A key stuck down (a keyup the browser dropped) must not keep the gun going.
-func TestHoldingFireShootsOnce(t *testing.T) {
+// Holding fire keeps the gun going at the reload pace: a bullet flies off, and
+// once it is gone the next shot leaves. Letting go stops it.
+func TestHoldFireKeepsShooting(t *testing.T) {
 	w := ready(empty())
 	shots, air := 0, 0
-	for range 90 { // long enough for the first bullet to fly off and clear
+	for range 120 {
 		w.Update([2]engine.Buttons{engine.BtnFire})
 		if air == 0 && len(w.Bullets) > 0 {
 			shots++ // a new bullet appeared this step
 		}
 		air = len(w.Bullets)
 	}
-	if shots != 1 {
-		t.Errorf("held fire made %d shots, want 1", shots)
+	if shots < 2 {
+		t.Errorf("held fire made %d shots, want a stream", shots)
 	}
-	for len(w.Bullets) > 0 {
-		w.Update([2]engine.Buttons{engine.BtnFire})
+	for len(w.Bullets) > 0 { // clear the air
+		w.Update([2]engine.Buttons{0})
 	}
-	w.Update([2]engine.Buttons{0})              // let go
-	w.Update([2]engine.Buttons{engine.BtnFire}) // press again
-	if len(w.Bullets) == 0 {
-		t.Error("a fresh press after release did not fire")
+	run(w, 30, 0) // no fire held
+	if len(w.Bullets) != 0 {
+		t.Error("fired with nothing held")
 	}
 }
 
@@ -180,13 +180,7 @@ func TestWaterStopsTanksOnly(t *testing.T) {
 	}
 	l.Set(8, 4, level.Brick)
 	w := ready(l)
-	for i := range 200 {
-		b := engine.BtnUp
-		if i%12 == 0 { // a tap with a gap, so each is a fresh press
-			b |= engine.BtnFire
-		}
-		w.Update([2]engine.Buttons{b})
-	}
+	run(w, 200, engine.BtnUp|engine.BtnFire)
 	if w.Players[0].Y != 13*Cell {
 		t.Errorf("tank at %v", w.Players[0].Y)
 	}
